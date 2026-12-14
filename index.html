@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glove QC report</title>
+<meta name="robots" content="noindex"><meta name="x-claude-search" content="A glove factory quality control app. Inspectors record wet, dry and packing QC results lot by lot, counting critical, major and minor defects on left and right hands, and the app marks each lot PASS or HOLD. Managers open any PO to see its hold rate against the factory, results at each stage, plan versus inspected lots, a daily trend, a defect Pareto and every lot, plus factory-wide hold rates, weekly trends and breakdowns by machine, line side, colour, customer, size and PO. Thai and English labels.">
+<script>
+/* ===== SETTINGS: paste your Supabase values here (Supabase > Project Settings > API) ===== */
+window.QC_CONFIG={
+  url:'https://tpohqxxrwjxkbebubctt.supabase.co',          // Project URL, e.g. https://abcdefgh.supabase.co
+  key:'sb_publishable_8O0VTj7GSCf-DZ_R5LiTRA_ZENyRtO-',          // anon / publishable key (safe to put here; never the service_role key)
+  staffDomain:'masterglove.co.th'   // optional: e.g. 'myfactory.com' lets staff sign in as "qc01" instead of "qc01@myfactory.com"
+};
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a factory floor tool and a management report in one
+   IDEA the QC timetable board: strict left edge, black rules, red only for HOLD
+   PICTURE the hold-rate-by-week chart and defect Pareto; on the entry tab the counter sheet itself
+   COLOUR white ground, black ink, signal red for HOLD, green for PASS, real glove colours as chips
+   TYPE Archivo (wide 800 for figures) + IBM Plex Sans Thai
+   LAYOUT top bar with tabs; laptop: title + figures row, chart 2/3 + pareto 1/3; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--mut:light-dark(#5d5d5d,#a9a9a9);--rule:light-dark(#d9d9d9,#333);--soft:light-dark(#f4f4f4,#1a1a1a);--red:light-dark(#e4002b,#ff4d5e);--grn:light-dark(#0a7a3c,#3ccf7a);--amb:light-dark(#b25e00,#ffb347)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",Archivo,system-ui,sans-serif;overflow-x:clip}
+.num,.big{font-family:Archivo,"IBM Plex Sans Thai",sans-serif;font-variant-numeric:tabular-nums}
+.band{padding:20px max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{border-bottom:3px solid var(--ink);position:sticky;top:0;background:var(--bg);z-index:20}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px max(4vw,16px)}
+.brand{font:800 20px/1 Archivo,"IBM Plex Sans Thai",sans-serif;font-stretch:112%;letter-spacing:-.02em}
+.brand b{color:var(--red)}
+nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+nav a{flex:none;white-space:nowrap;padding:10px 14px;border-radius:6px;color:var(--ink);text-decoration:none;font-weight:600;min-height:44px;display:flex;align-items:center}
+nav a[aria-current]{background:var(--ink);color:var(--bg)}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:6px;border:1.5px solid var(--ink);background:var(--bg);cursor:pointer;font-weight:600}
+button:hover{background:var(--soft)}
+button.pri{background:var(--ink);color:var(--bg)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select,textarea{min-height:44px;border:1.5px solid var(--rule);border-radius:6px;background:var(--bg);padding:6px 10px;width:100%}
+label{display:block;font-size:14px;color:var(--mut);font-weight:600}
+label>input,label>select{margin-top:2px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:700;font-size:14px;white-space:nowrap}
+.PASS{background:var(--grn);color:#fff}.HOLD{background:var(--red);color:#fff}
+.chip{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--rule);vertical-align:-1px;margin-right:6px}
+h1{font:800 clamp(26px,4vw,42px)/1.05 Archivo,"IBM Plex Sans Thai",sans-serif;font-stretch:112%;letter-spacing:-.02em;margin:8px 0 6px;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px;line-height:1.2}
+h3{font-size:16px;margin:0 0 8px}
+.mut{color:var(--mut)}
+.sm{font-size:14px}
+.view{display:none}.view.on{display:block}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);margin:14px 0}
+.figs div{padding:10px 14px 12px;border-left:1px solid var(--rule)}
+.figs div:first-child{border-left:0;padding-left:0}
+.big.s{font-size:clamp(17px,1.9vw,22px);padding-top:6px}
+.rows.w .row{grid-template-columns:minmax(0,11em) minmax(3em,1fr) 6.2em}
+.grid2.eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.big{font-weight:800;font-size:clamp(22px,2.6vw,32px);line-height:1.1;font-stretch:112%;white-space:nowrap}
+.grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.25fr);gap:28px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px 28px}
+.panel{border-top:2px solid var(--ink);padding-top:10px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Archivo,"IBM Plex Sans Thai",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.rows{display:grid;gap:4px}
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px}
+.row .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:16px;background:var(--soft);border-radius:2px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--red);border-radius:2px}
+.bar i.k{background:var(--ink)}
+.bar b{position:absolute;top:-1px;width:2px;height:18px;background:var(--mut)}
+.v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:8px 10px;align-items:end;background:var(--soft);padding:12px;border-radius:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;border-bottom:2px solid var(--ink);padding:6px 8px;white-space:nowrap;cursor:default}
+td{border-bottom:1px solid var(--rule);padding:6px 8px;vertical-align:middle}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+.note{border-left:4px solid var(--amb);background:var(--soft);padding:10px 14px;margin:10px 0;font-size:15px}
+.seg{display:flex;gap:0;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden;width:max-content;max-width:100%}
+.seg button{border:0;border-radius:0;border-left:1.5px solid var(--ink)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.hdr{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin:14px 0}
+.dt th{position:sticky;top:0;background:var(--bg)}
+.dt td{padding:3px 6px}
+.dt .cls td{background:var(--soft);font-weight:700;padding:8px 6px}
+.ctr{display:flex;align-items:center;gap:2px;justify-content:center}
+.ctr button{min-width:44px;padding:0;font-size:20px;border-color:var(--rule)}
+.ctr input{width:3.6em;text-align:center;padding:4px;font-variant-numeric:tabular-nums}
+.ctr input.has{border-color:var(--ink);font-weight:700}
+.dn{font-size:15px}.dn small{display:block;color:var(--mut);font-size:13px}
+.sticky{position:sticky;bottom:0;background:var(--bg);border-top:3px solid var(--ink);padding:10px 0;margin-top:12px;z-index:10}
+.sticky .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.side{font-size:14px;line-height:1.35;white-space:nowrap;flex:none}
+#live>div{flex:none}
+.ovl{width:11em}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-weight:600;z-index:50;display:none}
+.strip{display:flex;flex-wrap:wrap;gap:3px}
+.strip span{width:16px;height:22px;border-radius:2px;background:var(--grn)}
+.strip span.h{background:var(--red)}
+.poL{display:grid;grid-template-columns:19em minmax(0,1fr);gap:28px;align-items:start}
+.poSide{position:sticky;top:76px}
+.pList{max-height:calc(100vh - 230px);overflow:auto;border-top:2px solid var(--ink)}
+.pi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:8px 6px;min-height:52px;font-weight:400}
+.pi[aria-current]{background:var(--ink);color:var(--bg)}
+.pi[aria-current] .mut{color:inherit;opacity:.75}
+.pi b{font-size:15px}.pi .r{text-align:right;font-variant-numeric:tabular-nums}
+.stg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0 20px}
+.stg>div{border:1.5px solid var(--rule);border-radius:8px;padding:10px 12px}
+.stg .big{font-size:26px}
+.up{color:var(--red)}.dn2{color:var(--grn)}
+@media(max-width:1200px){#who{display:none}}
+.login{position:fixed;inset:0;background:var(--bg);z-index:100;display:none;place-items:center;padding:16px}
+.login.on{display:grid}
+.lbox{width:min(100%,380px)}
+#who{max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+@media(max-width:860px){.grid2,.grid2.eq,.poL{grid-template-columns:minmax(0,1fr)}.poSide{position:static}.pList{max-height:260px}}
+@media(max-width:600px){.stg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){nav{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}header .wrap{justify-content:space-between}}
+@media(max-width:600px){#live{flex:1 1 100%!important;gap:12px!important}.ovl{flex:1;width:auto}.sticky .wrap{gap:8px 10px}.rows.w .row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 6em}table{font-size:13px}th,td{padding:5px 4px}.row{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.8em}.ctr button{min-width:38px}.ctr input{width:2.8em}.hide-s{display:none}.figs div{padding-left:0;border-left:0}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .4s}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand">Glove <b>QC</b></div>
+  <nav id="nav">
+    <a href="#po" data-v="po" data-t="navP">วิเคราะห์ตาม PO</a>
+    <a href="#analysis" data-v="analysis" data-t="navA">ภาพรวมโรงงาน</a>
+    <a href="#entry" data-v="entry" data-t="navE">บันทึก QC</a>
+    <a href="#records" data-v="records" data-t="navR">รายการ</a>
+    <a href="#users" data-v="users" data-t="navU" style="display:none">ผู้ใช้</a>
+    <a href="#about" data-v="about" data-t="navI">วิธีใช้</a>
+  </nav>
+  <span id="who" class="sm mut"></span><button id="out" style="display:none" data-t="out">ออกจากระบบ</button>
+  <button id="lang" aria-label="Language">EN</button>
+</div></header>
+
+<main><div class="wrap" style="padding:0 max(4vw,16px)"><div id="gMsg"></div><div id="imp"></div></div>
+<!-- ANALYSIS -->
+<section class="view band" id="v-analysis"><div class="wrap">
+  <div class="filters" id="flt">
+    <label><span data-t="fStage">ขั้นตอน</span><select id="fSt"></select></label>
+    <label><span data-t="fFrom">ตั้งแต่</span><input type="date" id="fFrom"></label>
+    <label><span data-t="fTo">ถึง</span><input type="date" id="fTo"></label>
+    <label>MC<select id="fMc"></select></label>
+    <label><span data-t="fSide">ฝั่ง</span><select id="fSd"></select></label>
+    <label><span data-t="fCus">ลูกค้า</span><select id="fCus"></select></label>
+    <label><span data-t="fCol">สี</span><select id="fCol"></select></label>
+    <label>PO<input id="fPo" list="poList" placeholder="ทั้งหมด"></label>
+  </div>
+  <h1 id="aTitle">…</h1>
+  <p class="mut" id="aSub"></p>
+  <div class="figs" id="kpi"></div>
+  <div class="grid2">
+    <div class="panel"><h2 data-t="trendH">อัตรา HOLD รายสัปดาห์</h2><div class="fig" id="trend"><svg id="trendSvg" role="img" aria-label="Weekly hold rate"></svg></div><p class="sm mut" data-t="trendN">แท่ง = % lot ที่ HOLD, ตัวเลขด้านล่าง = จำนวน lot</p></div>
+    <div class="panel"><h2 data-t="paretoH">Pareto ข้อบกพร่อง</h2><div class="rows w" id="pareto"></div><p class="sm mut" data-t="paretoN">แท่งดำ = จำนวน, เส้นเทา = % สะสม</p></div>
+  </div>
+  <h2 style="margin-top:28px" data-t="whereH">HOLD เกิดที่ไหน</h2>
+  <div class="grid4" id="bk"></div>
+  <div class="panel" style="margin-top:28px">
+    <h2 data-t="poH">สรุปตาม PO</h2>
+    <p class="sm mut" data-t="poN">กดที่แถวเพื่อดูรายละเอียด PO</p>
+    <div class="scroll"><table id="poTbl"></table></div>
+  </div>
+  <p style="margin-top:20px"><button id="csv" data-t="csv">ส่งออก CSV (ตามตัวกรอง)</button> <span class="sm mut" id="csvMsg"></span></p>
+</div></section>
+
+<!-- ENTRY -->
+<section class="view band" id="v-entry"><div class="wrap">
+  <h1 data-t="entryH">บันทึกผล QC</h1>
+  <div id="roMsg"></div>
+  <div class="seg" id="stSeg" role="group"></div>
+  <div id="guess"></div>
+  <form id="frm" autocomplete="off">
+  <div class="hdr">
+    <label><span data-t="eDate">วันที่ตรวจ</span><input type="date" id="eD" required></label>
+    <label><span data-t="eLotDate">วันที่ออก LOT</span><input type="date" id="eLd"></label>
+    <label>MC<input id="eMc" list="mcList" required inputmode="numeric"></label>
+    <label><span data-t="fSide">ฝั่ง</span><select id="eSd"><option>OFF</option><option>MDB</option></select></label>
+    <label>PO<input id="ePo" list="poList" required></label>
+    <label><span data-t="fCus">ลูกค้า</span><input id="eCus" list="cusList"></label>
+    <label><span data-t="fCol">สี</span><input id="eCol" list="colList"></label>
+    <label>SPEC<input id="eSpec" list="specList"></label>
+    <label>CUFF<select id="eCuff"><option></option><option>ตรง</option><option>ม้วน</option></select></label>
+    <label>SIZE<input id="eSz" list="szList" required></label>
+    <label>LOT NO.<input id="eLot" required></label>
+    <label><span data-t="eN">จำนวนสุ่ม/ข้าง</span><input id="eN" type="number" min="1" value="50"></label>
+    <label><span data-t="eTh">ความหนา mm</span><input id="eTh" inputmode="decimal"></label>
+    <label><span data-t="eWt">น้ำหนัก g</span><input id="eWt" inputmode="decimal"></label>
+    <label><span data-t="eLn">ความยาว cm</span><input id="eLn" inputmode="decimal"></label>
+    <label><span data-t="eBy">ผู้ตรวจ</span><input id="eBy"></label>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:6px 0 10px">
+    <label style="flex:1 1 14em"><span data-t="eFind">ค้นหาข้อบกพร่อง</span><input id="dFind"></label>
+    <label style="display:flex;gap:8px;align-items:center;min-height:44px;color:var(--ink)"><input type="checkbox" id="dUsed" style="width:22px;min-height:22px"> <span data-t="eUsed">แสดงเฉพาะที่มีค่า</span></label>
+  </div>
+  <div class="scroll"><table class="dt" id="dTbl"></table></div>
+  <label style="margin-top:12px"><span data-t="eNote">หมายเหตุ</span><textarea id="eNote" rows="2"></textarea></label>
+  <div class="sticky"><div class="wrap">
+    <div id="live" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;flex:1"></div>
+    <label class="ovl"><span data-t="eOv">ผลตัดสิน</span><select id="eOv"></select></label>
+    <button type="button" id="clr" data-t="clr">ล้าง</button>
+    <button class="pri" type="submit" id="save" data-t="save">บันทึก</button>
+  </div></div>
+  </form>
+</div></section>
+
+<!-- RECORDS -->
+<section class="view band" id="v-records"><div class="wrap">
+  <h1 data-t="recH">รายการที่บันทึก</h1>
+  <div class="filters"><label><span data-t="search">ค้นหา (PO, ลูกค้า, สี, lot)</span><input id="rQ"></label><label><span data-t="fStage">ขั้นตอน</span><select id="rSt"></select></label><label><span data-t="fStat">ผล</span><select id="rS"><option value="">ALL</option><option>PASS</option><option>HOLD</option></select></label></div>
+  <p class="sm mut" id="rCount"></p>
+  <div class="scroll"><table id="rTbl"></table></div>
+  <p><button id="rMore" data-t="more">แสดงเพิ่ม</button></p>
+</div></section>
+
+<!-- PO DETAIL -->
+<section class="view band" id="v-po"><div class="wrap poL">
+  <aside class="poSide">
+    <label><span data-t="pFind">ค้นหา PO / ลูกค้า / สี</span><input id="pSel"></label>
+    <div class="seg" id="pSort" role="group" style="margin:8px 0"></div>
+    <div id="pList" class="pList"></div>
+  </aside>
+  <div id="poBody"></div>
+</div></section>
+
+<!-- ABOUT -->
+<section class="view band" id="v-users"><div class="wrap" style="max-width:980px">
+  <h1 data-t="usersH">ผู้ใช้และสิทธิ์</h1>
+  <p class="mut" data-t="usersN">สร้างบัญชีใหม่ใน Supabase (Authentication → Users → Add user, ติ๊ก Auto Confirm) แล้วกลับมากำหนดสิทธิ์ที่นี่</p>
+  <div class="scroll"><table id="uTbl"></table></div>
+  <h2 style="margin-top:28px" data-t="histH">ประวัติการแก้ไขล่าสุด</h2>
+  <div class="scroll"><table id="hTbl"></table></div>
+</div></section>
+<section class="view band" id="v-about"><div class="wrap" style="max-width:820px">
+  <h1 data-t="aboutH">วิธีใช้และกติกา</h1>
+  <div id="aboutBody"></div>
+</div></section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<div id="login" class="login"><form id="lgf" class="lbox" autocomplete="on">
+  <div class="brand" style="font-size:28px;margin-bottom:6px">Glove <b>QC</b></div>
+  <p class="mut" id="lgMsg" data-t="lgIntro">เข้าสู่ระบบเพื่อบันทึกและดูผล QC</p>
+  <label><span data-t="lgUser">ชื่อผู้ใช้ หรืออีเมล</span><input id="lgU" autocomplete="username" required></label>
+  <label style="margin-top:10px"><span data-t="lgPass">รหัสผ่าน</span><input id="lgP" type="password" autocomplete="current-password" required></label>
+  <button class="pri" style="width:100%;margin-top:14px" id="lgB" data-t="lgBtn">เข้าสู่ระบบ</button>
+  <p class="sm" id="lgErr" style="color:var(--red);min-height:1.5em"></p>
+  <button type="button" id="lgLang" style="border:0;min-height:36px;padding:0">English</button>
+</form></div>
+<datalist id="poList"></datalist><datalist id="cusList"></datalist><datalist id="colList"></datalist><datalist id="specList"></datalist><datalist id="szList"></datalist><datalist id="mcList"></datalist>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.3"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('qc.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('qc.'+k,JSON.stringify(v))}catch(e){}}};
+let L=LS.get('lang','th');
+
+// ---------- defect catalogue (Thai names from the MC2/MC3 sheets; English is a working translation) ----------
+const CAT=[
+['C1','cr','แมลง','Insect'],['C2','cr','เฉี่ยวชนด้านใน','Machine scrape, inside'],['C3','cr','เศษกระสอบ','Sack debris'],['C4','cr','เฉี่ยวชนขาด/ขอบ','Machine scrape tear / cuff'],['C5','cr','เฉี่ยวชนปลายนิ้ว','Machine scrape, fingertip'],
+['J1','ma','รั่วปลายนิ้ว/ง่ามนิ้ว','Leak fingertip / crotch'],['J2','ma','รั่วหลังมือ/ลาย','Leak back of hand / pattern'],['J3','ma','รั่วลำตัว/ขอบ','Leak body / cuff'],['J4','ma','รั่วลายเบอร์','Leak at size print'],['J5','ma','รั่วจุดขาวนิ้ว/ลำตัว/ปลายนิ้ว','Leak at white spot'],['J6','ma','ฟองอากาศปลายนิ้ว','Air bubble fingertip'],['J7','ma','ฟองอากาศง่ามนิ้วโป้ง/ชี้','Air bubble thumb/index crotch'],['J8','ma','ฟองอากาศหลังมือ/ลาย','Air bubble back / pattern'],['J9','ma','ฟองอากาศลำตัว/ขอบ','Air bubble body / cuff'],['J10','ma','ฟองอากาศลายเบอร์','Air bubble at size print'],['J11','ma','โมล์ดร้าว','Cracked former'],['J12','ma','ง่ามนิ้วบางโป้ง/ชี้','Thin crotch thumb/index'],['J13','ma','ฉีกขาดลำตัว/ง่ามนิ้ว/ปลายนิ้ว/ขอบ','Tear body / crotch / tip / cuff'],
+['N1','mi','ฟองอากาศเล็ก','Small bubbles'],['N2','mi','แผลโมล์ด/แผลลำตัว','Former mark / body scar'],['N3','mi','ขอบไม่สวย/พอง/ขอบแตก','Poor / blistered / cracked cuff'],['N4','mi','ขอบคลาย/ม้วนไม่ถึงขอบ','Loose bead / roll short of edge'],['N5','mi','จุดดำ/จุดน้ำตาล/จุดขาว','Black / brown / white spots'],['N6','mi','เศษน้ำยางติดด้านใน/ด้านนอก','Latex bits inside / outside'],['N7','mi','เศษน้ำยางติดขอบ','Latex bits on cuff'],['N8','mi','ฝุ่น FLOCK/ฟร็อกเป็นเม็ด/ขังลาย','Flock dust / lumps'],['N9','mi','น้ำยางละลาย/น้ำยางขาวลอก','Latex dissolved / white latex peel'],['N10','mi','นิ้วยุบ/ติ่งปลายนิ้ว','Dented finger / tip tag'],['N11','mi','ไก่เขี่ยปลายนิ้ว/ลาย/ลำตัว','Scratch marks tip / body'],['N12','mi','คราบขาว/งานด่าง/เป็นเส้น','White stain / streaks'],['N13','mi','ลำตัวบาง/ขอบบาง/ปลายนิ้วบาง','Thin body / cuff / tip'],['N14','mi','คราบน้ำตาล/คราบเหลืองด้านนอก','Brown / yellow stain outside'],['N15','mi','โมล์ดสกปรก/คราบสกปรก','Dirty former / dirt stain'],['N16','mi','เหนียวติดลำตัว/ปลายนิ้ว/ขอบ','Tacky body / tip / cuff'],['N17','mi','รอยย่น/งานยับ/รอยพับ','Wrinkles / creases'],['N18','mi','ปน SIZE/ปนข้าง/ปนลาย','Mixed size / hand / pattern'],['N19','mi','ฟร็อกติดน้อย','Low flock'],['N20','mi','ก้อนไต','Lumps'],['N21','mi','งานเปียก','Wet gloves'],['N22','mi','คราบน้ำตาล/คราบเหลืองด้านใน','Brown / yellow stain inside'],['N23','mi','สีไม่เหมือน','Colour mismatch'],['N24','mi','เคลือบไม่ติด/เคลือบไม่เสมอ','Coating not adhered / uneven'],['N25','mi','เยิ้มลำตัว/งานมัน/ขอบ','Greasy / shiny body or cuff'],['N26','mi','งาน 2 ชั้น','Double layer'],['N27','mi','โมล์ดไม่เรียบ','Rough former'],['N28','mi','หนืดด้านใน/นอก','Sticky inside / outside'],['N29','mi','คราบสี/จุดสี','Colour stains / spots'],['N30','mi','จุดขาวปลายนิ้ว/ลำตัว/หลังมือ','White spots tip / body / back'],['N31','mi','ไก่เขี่ยด้านใน','Scratch marks inside'],['N32','mi','ปากปิดขอบ','Cuff opening stuck closed'],['N33','mi','น้ำยางพอง','Latex blister'],['N34','mi','น้ำยาง(ขาว)ไหลย้อย','Latex drips'],['N35','mi','น้ำยางขาวเคลือบไม่เสมอ','White latex coat uneven'],['N36','mi','น้ำยางขาวเปื้อน/ฟองด้านใน','White latex smear / bubbles inside'],['N37','mi','ฟร็อกไม่ติดลำตัว/ขอบ','Flock missing body / cuff'],['N38','mi','รอยปากกา','Pen marks'],['N39','mi','ขอบพับ','Folded cuff'],['N40','mi','หนืดขอบ','Sticky cuff'],['N41','mi','รอยเฉี่ยวเครื่อง','Machine scrape marks'],['N42','mi','งานมัน','Shiny gloves'],['N43','mi','น้ำยางขาวลอก','White latex peeling'],['N44','mi','ขอบไม่ม้วน','Cuff not rolled'],['N45','mi','รอยน้ำยางแตก','Cracked latex marks'],
+// packing-stage items: a first guess until real packing QC sheets arrive
+['P1','cr','ฉลาก/ไซส์ผิด','Wrong label / size'],['P2','cr','ข้อความหรือโลโก้พิมพ์ผิด','Wrong print text / logo'],['P3','ma','จำนวนต่อแพ็คไม่ครบ','Short count per pack'],['P4','ma','ปนไซส์/ปนข้างในแพ็ค','Mixed size / hand in pack'],['P5','ma','ไม่เข้าคู่ ซ้าย/ขวา','Unmatched left / right'],['P6','ma','ตัดขอบสั้น/ยาวเกินสเปค','Trim length out of spec'],['P7','mi','พิมพ์ไม่ชัด/พิมพ์เลอะ','Print faint / smudged'],['P8','mi','พิมพ์ผิดตำแหน่ง','Print off position'],['P9','mi','ตัดขอบไม่เรียบ','Uneven trim'],['P10','mi','ถุง/กล่องชำรุด','Damaged bag / carton'],['P11','mi','ซีลถุงไม่สนิท','Bag seal open']
+];
+const D={};CAT.forEach(([c,k,th,en])=>D[c]={c,k,th,en});
+const dn=c=>D[c]?(L=='th'?D[c].th:D[c].en):c;
+const CLS={cr:{th:'Critical (รับ 0 / HOLD ≥1)',en:'Critical (accept 0 / HOLD ≥1)',lim:1},ma:{th:'Major AQL 2.5 (รับ 3 / HOLD ≥4)',en:'Major AQL 2.5 (accept 3 / HOLD ≥4)',lim:4},mi:{th:'Minor AQL 10 (รับ 10 / HOLD ≥11)',en:'Minor AQL 10 (accept 10 / HOLD ≥11)',lim:11}};
+const STG={
+ wet:{th:'Q เปียก',en:'Wet QC',sides:['L','R'],codes:CAT.filter(x=>/^[CJN]/.test(x[0])).map(x=>x[0]),guess:true},
+ dry:{th:'Q แห้ง',en:'Dry QC',sides:['L','R'],codes:CAT.filter(x=>/^[CJN]/.test(x[0])).map(x=>x[0])},
+ pack:{th:'Q แพ็ค',en:'Packing QC',sides:['P'],codes:CAT.filter(x=>/^[CJP]/.test(x[0])).map(x=>x[0]),guess:true}};
+const SIDE={L:{th:'ซ้าย L',en:'Left L'},R:{th:'ขวา R',en:'Right R'},P:{th:'ตัวอย่าง',en:'Sample'}};
+const sn=s=>STG[s]?STG[s][L]:s;
+
+// ---------- UI text ----------
+const TX={
+navA:['ภาพรวมโรงงาน','Factory overview'],navE:['บันทึก QC','Record QC'],navR:['รายการ','Records'],navP:['วิเคราะห์ตาม PO','Analyse by PO'],navI:['วิธีใช้','How it works'],
+fStage:['ขั้นตอน','Stage'],fFrom:['ตั้งแต่','From'],fTo:['ถึง','To'],fSide:['ฝั่ง','Line side'],fCus:['ลูกค้า','Customer'],fCol:['สี','Colour'],fStat:['ผล','Result'],
+trendH:['อัตรา HOLD รายสัปดาห์','Hold rate by week'],trendN:['แท่ง = % lot ที่ HOLD, ตัวเลขด้านล่าง = จำนวน lot, แท่งจาง = น้อยกว่า 20 lot','Bar = % of lots on HOLD; number under each bar = lots inspected; faded = fewer than 20 lots'],
+paretoH:['Pareto ข้อบกพร่อง','Defect Pareto'],paretoN:['แท่งดำ = จำนวน, ขีดเทา = % สะสม','Black bar = count; grey tick = cumulative %'],
+whereH:['HOLD เกิดที่ไหน','Where holds happen'],poH:['สรุปตาม PO','By PO'],poN:['กดที่แถวเพื่อดูรายละเอียด PO','Tap a row to open the PO'],csv:['ส่งออก CSV (ตามตัวกรอง)','Export CSV (filtered)'],
+entryH:['บันทึกผล QC','Record a QC lot'],eDate:['วันที่ตรวจ','Inspection date'],eLotDate:['วันที่ออก LOT','Lot date'],eN:['จำนวนสุ่ม/ข้าง','Sample per side'],eTh:['ความหนา mm','Thickness mm'],eWt:['น้ำหนัก g','Weight g'],eLn:['ความยาว cm','Length cm'],eBy:['ผู้ตรวจ','Inspector'],eFind:['ค้นหาข้อบกพร่อง','Find a defect'],eUsed:['แสดงเฉพาะที่มีค่า','Only defects with counts'],eNote:['หมายเหตุ','Note'],eOv:['ผลตัดสิน','Decision'],clr:['ล้าง','Clear'],save:['บันทึก','Save'],
+recH:['รายการที่บันทึก','Saved records'],search:['ค้นหา (PO, ลูกค้า, สี, lot)','Search (PO, customer, colour, lot)'],more:['แสดงเพิ่ม','Show more'],aboutH:['วิธีใช้และกติกา','How it works'],pFind:['ค้นหา PO / ลูกค้า / สี','Find PO / customer / colour'],out:['ออกจากระบบ','Sign out'],navU:['ผู้ใช้','Users'],usersH:['ผู้ใช้และสิทธิ์','Users and access'],usersN:['สร้างบัญชีใหม่ใน Supabase (Authentication → Users → Add user, ติ๊ก Auto Confirm) แล้วกลับมากำหนดสิทธิ์ที่นี่','Create new accounts in Supabase (Authentication → Users → Add user, tick Auto Confirm), then set their access here.'],histH:['ประวัติการแก้ไขล่าสุด','Recent edits'],lgIntro:['เข้าสู่ระบบเพื่อบันทึกและดูผล QC','Sign in to record and view QC results'],lgUser:['ชื่อผู้ใช้ หรืออีเมล','Username or email'],lgPass:['รหัสผ่าน','Password'],lgBtn:['เข้าสู่ระบบ','Sign in']};
+const t=k=>TX[k]?TX[k][L=='th'?0:1]:k;
+const T2=(th,en)=>L=='th'?th:en;
+
+// ---------- data ----------
+let HIST=[],SPECS=[],PLAN=[],LIVE=new Map(),ALL=[];let db=null,canWrite=null,uid=null,dbState='load';
+const sum=o=>Object.values(o||{}).reduce((a,b)=>a+(+b||0),0);
+function clsTot(side){const r={cr:0,ma:0,mi:0};for(const[c,n]of Object.entries(side||{})){const k=D[c]?D[c].k:'mi';r[k]+=+n||0}return r}
+function rule(rec){for(const s of Object.values(rec.s||{})){const x=clsTot(s);if(x.cr>=1||x.ma>=4||x.mi>=11)return'HOLD'}return'PASS'}
+const fin=r=>r.ov||r.rs||rule(r);
+function rebuild(){
+  const m=new Map();HIST.forEach(r=>m.set(r.id,r));
+  for(const r of LIVE.values()){if(r.del)m.delete(r.id);else m.set(r.id,r)}
+  ALL=[...m.values()].map(r=>{r._f=fin(r);r._rule=rule(r);return r}).sort((a,b)=>(b.d||'').localeCompare(a.d||'')||(b.at||0)-(a.at||0));
+  lists();render();
+}
+function lists(){
+  const u=f=>[...new Set(ALL.map(f).concat(PLAN.map(f)).filter(Boolean))].sort();
+  const dl=(id,a)=>{$('#'+id).innerHTML=a.map(v=>`<option value="${esc(v)}">`).join('')};
+  dl('poList',u(r=>r.po));dl('cusList',u(r=>r.cus));dl('colList',u(r=>r.col));
+  dl('specList',[...new Set(ALL.map(r=>r.spec).concat(SPECS.map(s=>s.type+' '+(s.th||s.wt)+'/'+s.len)).filter(Boolean))].sort());
+  dl('szList',[...new Set(['S','M','L','XL','7DS','8DS','9DS','10DS',...ALL.map(r=>r.sz)])]);dl('mcList',u(r=>r.mc));
+  const opt=(id,a,keep)=>{const el=$('#'+id),v=el.value;el.innerHTML=`<option value="">${T2('ทั้งหมด','All')}</option>`+a.map(x=>`<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('');el.value=a.some(x=>x[0]==v)?v:''};
+  const st=Object.keys(STG).map(k=>[k,sn(k)]);
+  opt('fSt',st);opt('rSt',st);
+  opt('fMc',u(r=>r.mc).map(x=>[x,'MC '+x]));opt('fSd',[['OFF','OFF'],['MDB','MDB']]);
+  opt('fCus',u(r=>r.cus).map(x=>[x,x]));opt('fCol',u(r=>r.col).map(x=>[x,x]));
+}
+const GC={YELLOW:'#f4d800',ORANGE:'#ff7a00',PURPLE:'#7b3fb5',BLUE:'#1f5fd1',PINK:'#ff69b4',GREEN:'#1e9e4a',BLACK:'#111',AQUA:'#22c3c3','NEON GREEN':'#6dff3a',AMBER:'#d98a00',RED:'#d11',WHITE:'#fff'};
+const chip=c=>{const k=Object.keys(GC).find(k=>String(c||'').toUpperCase().startsWith(k));return`<span class="chip" style="background:${k?GC[k]:'transparent'}"></span>`};
+
+// ---------- analysis ----------
+function filt(){const st=$('#fSt').value,fr=$('#fFrom').value,to=$('#fTo').value,mc=$('#fMc').value,sd=$('#fSd').value,cu=$('#fCus').value,co=$('#fCol').value,po=$('#fPo').value.trim();
+  return ALL.filter(r=>(!st||r.st==st)&&(!fr||r.d>=fr)&&(!to||r.d<=to)&&(!mc||r.mc==mc)&&(!sd||r.sd==sd)&&(!cu||r.cus==cu)&&(!co||r.col==co)&&(!po||r.po==po))}
+function stats(rs){const o={lots:rs.length,hold:0,gloves:0,def:0,by:{},cls:{cr:0,ma:0,mi:0},mis:0};
+  for(const r of rs){if(r._f=='HOLD')o.hold++;if(r.rs&&r.rs!=r._rule)o.mis++;for(const s of Object.values(r.s||{})){o.gloves+=+r.n||50;for(const[c,n]of Object.entries(s)){o.def+=n;o.by[c]=(o.by[c]||0)+n;o.cls[D[c]?D[c].k:'mi']+=n}}}
+  o.rate=o.lots?o.hold/o.lots:0;o.dpg=o.gloves?o.def/o.gloves*100:0;o.top=Object.entries(o.by).sort((a,b)=>b[1]-a[1]);return o}
+const pct=(x,d=0)=>(x*100).toFixed(d)+'%';
+function monday(d){const[y,m,dd]=d.split('-').map(Number);const x=new Date(y,m-1,dd);x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
+const CH={};
+function bars(id,data,minLots){CH[id]={data,minLots};drawBars(id)}
+function drawBars(id){const s=document.getElementById(id),c=CH[id];if(!s||!c)return;const W=s.clientWidth,H=s.clientHeight,data=c.data;if(!W)return;
+  if(!data.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">${esc(T2('ไม่มีข้อมูล','No data'))}</text>`;return}
+  const m={l:40,r:8,t:24,b:44},iw=W-m.l-m.r,ih=H-m.t-m.b,mx=Math.max(.5,Math.ceil(Math.max(...data.map(w=>w.rate))*10)/10),bw=iw/data.length,y=v=>m.t+ih-v/mx*ih;
+  let g='';for(let v=0;v<=mx+1e-9;v+=mx>.6?.2:.1){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`}
+  const step=Math.max(1,Math.ceil(data.length/Math.max(1,Math.floor(iw/44))));
+  data.forEach((w,i)=>{const x=m.l+i*bw,hh=ih-(y(w.rate)-m.t);g+=`<rect x="${x+bw*.15}" y="${y(w.rate)}" width="${Math.max(1,bw*.7)}" height="${Math.max(0,hh)}" fill="var(--red)" opacity="${w.lots<c.minLots?.3:1}"><title>${esc(w.k)}: ${pct(w.rate)} (${w.hold}/${w.lots})</title></rect>`;
+    if((data.length-1-i)%step==0){g+=`<text x="${x+bw/2}" y="${y(w.rate)-6}" text-anchor="middle">${Math.round(w.rate*100)}</text><text x="${x+bw/2}" y="${H-m.b+16}" text-anchor="middle">${esc(w.k.slice(8)+'/'+w.k.slice(5,7))}</text><text x="${x+bw/2}" y="${H-m.b+32}" text-anchor="middle" style="fill:var(--mut)">${w.lots}</text>`}});
+  s.innerHTML=g}
+const barRO=new ResizeObserver(()=>Object.keys(CH).forEach(drawBars));barRO.observe($('#trend'));
+function series(rs,keyf){const m=new Map();for(const r of rs){if(!r.d)continue;const k=keyf(r.d);if(!m.has(k))m.set(k,{k,lots:0,hold:0});const x=m.get(k);x.lots++;if(r._f=='HOLD')x.hold++}return[...m.values()].sort((a,b)=>a.k.localeCompare(b.k)).map(w=>(w.rate=w.hold/w.lots,w))}
+function rowsHTML(items,max){return items.map(x=>`<div class="row" title="${esc(x.tip||'')}"><span class="lab">${x.pre||''}${esc(x.lab)}</span><span class="bar"><i class="${x.k||''}" style="width:${(x.v/max*100).toFixed(1)}%"></i>${x.cum!=null?`<b style="left:${(x.cum*100).toFixed(1)}%"></b>`:''}</span><span class="v">${esc(x.txt)}</span></div>`).join('')}
+function paretoHTML(o,n=12){const tot=o.def||1;let c=0;const it=o.top.slice(0,n).map(([k,v])=>{c+=v;return{lab:dn(k),v,txt:v.toLocaleString()+' · '+Math.round(v/tot*100)+'%',k:'k',cum:c/tot,tip:dn(k)+' — '+T2('สะสม ','cumulative ')+Math.round(c/tot*100)+'%'}});
+  return it.length?rowsHTML(it,o.top[0][1]):`<p class="mut">${T2('ไม่พบข้อบกพร่อง','No defects recorded')}</p>`}
+function group(rs,f){const m=new Map();for(const r of rs){const k=f(r);if(k==null||k==='')continue;if(!m.has(k))m.set(k,[]);m.get(k).push(r)}return[...m].map(([k,a])=>({k,o:stats(a)}))}
+function bkPanel(title,gs,pre){gs=gs.filter(g=>g.o.lots>=3).sort((a,b)=>b.o.rate-a.o.rate).slice(0,10);
+  return`<div class="panel"><h3>${esc(title)}</h3><div class="rows">${gs.length?rowsHTML(gs.map(g=>({pre:pre?pre(g.k):'',lab:g.k,v:g.o.rate,txt:pct(g.o.rate),tip:`${g.k}: ${g.o.hold}/${g.o.lots} lots HOLD · ${T2('อันดับ 1','top')}: ${g.o.top[0]?dn(g.o.top[0][0]):'-'}`})),1):`<p class="mut sm">-</p>`}</div><p class="sm mut">${T2('% lot ที่ HOLD (เฉพาะกลุ่มที่มี ≥3 lot)','% of lots on HOLD (groups with ≥3 lots)')}</p></div>`}
+let poSort='rate';
+function renderAnalysis(){const rs=filt(),o=stats(rs);
+  const top=o.top[0];
+  $('#aTitle').textContent=o.lots?T2(`HOLD ${pct(o.rate)} ของ ${o.lots.toLocaleString()} lot`,`${pct(o.rate)} of ${o.lots.toLocaleString()} lots on HOLD`):T2('ยังไม่มีข้อมูลตามตัวกรองนี้','No lots match these filters');
+  const ds=rs.map(r=>r.d).filter(Boolean).sort();
+  $('#aSub').textContent=o.lots?T2(`${ds[0]} ถึง ${ds[ds.length-1]}. ข้อบกพร่องอันดับ 1: ${dn(top?top[0]:'')} (${top?Math.round(top[1]/o.def*100):0}% ของทั้งหมด). `,`${ds[0]} to ${ds[ds.length-1]}. Top defect: ${dn(top?top[0]:'')} (${top?Math.round(top[1]/o.def*100):0}% of all defects). `)+(o.mis?T2(`${o.mis} lot ผลที่บันทึกไม่ตรงกับกติกา AQL`,`${o.mis} lots have a recorded result that differs from the AQL rule.`):''):'';
+  const k=[[T2('lot ที่ตรวจ','Lots inspected'),o.lots.toLocaleString()],[T2('lot HOLD','Lots on HOLD'),o.hold.toLocaleString()],[T2('อัตรา HOLD','Hold rate'),pct(o.rate,1)],[T2('ชิ้นที่สุ่ม','Gloves sampled'),o.gloves.toLocaleString()],[T2('ตำหนิ/100 ชิ้น','Defects per 100'),o.dpg.toFixed(1)],[T2('ตำหนิ Cr / Ma / Mi','Defects Cr / Ma / Mi'),`${o.cls.cr.toLocaleString()} / ${o.cls.ma.toLocaleString()} / ${o.cls.mi.toLocaleString()}`,1]];
+  $('#kpi').innerHTML=k.map(([a,b,s])=>`<div><div class="sm mut">${esc(a)}</div><div class="big${s?' s':''}">${esc(b)}</div></div>`).join('');
+  bars('trendSvg',series(rs,monday),20);
+  $('#pareto').innerHTML=paretoHTML(o,14);
+  const hand=['L','R','P'].map(h=>{let lots=0,hold=0,def=0;for(const r of rs){const s=r.s&&r.s[h];if(!s)continue;lots++;const x=clsTot(s);if(x.cr>=1||x.ma>=4||x.mi>=11)hold++;def+=sum(s)}return{k:SIDE[h][L],o:{lots,hold,rate:lots?hold/lots:0,top:[]}}}).filter(g=>g.o.lots);
+  $('#bk').innerHTML=bkPanel(T2('เครื่อง · ฝั่ง','Machine · side'),group(rs,r=>'MC'+r.mc+' '+(r.sd||'')))+bkPanel(T2('สี','Colour'),group(rs,r=>r.col),chip)+bkPanel(T2('ลูกค้า','Customer'),group(rs,r=>r.cus))+bkPanel('SIZE',group(rs,r=>r.sz))+bkPanel(T2('มือ (ซ้าย/ขวา): ข้างที่เกินเกณฑ์','Hand that failed the limit'),hand)+bkPanel(T2('ขั้นตอน','Stage'),group(rs,r=>sn(r.st)));
+  const ps=group(rs,r=>r.po).map(g=>{const a=rs.filter(r=>r.po==g.k),d=a.map(r=>r.d).sort();return{...g,cus:a[0].cus,col:a[0].col,spec:a[0].spec,d0:d[0],d1:d[d.length-1]}});
+  ps.sort((a,b)=>poSort=='lots'?b.o.lots-a.o.lots:poSort=='d'?(b.d1||'').localeCompare(a.d1||''):b.o.rate-a.o.rate);
+  $('#poTbl').innerHTML=`<thead><tr><th>PO</th><th>${T2('ลูกค้า','Customer')}</th><th>${T2('สี','Colour')}</th><th class="hide-s">SPEC</th><th data-s="d" style="cursor:pointer">${T2('ช่วงวันที่','Dates')} ↕</th><th class="r" data-s="lots" style="cursor:pointer">lot ↕</th><th class="r" data-s="rate" style="cursor:pointer">HOLD ↕</th><th class="r hide-s">${T2('ตำหนิ/100','Def/100')}</th><th>${T2('ตำหนิอันดับ 1','Top defect')}</th></tr></thead><tbody>`+ps.map(p=>`<tr class="click" data-po="${esc(p.k)}"><td><b>${esc(p.k)}</b></td><td>${esc(p.cus)}</td><td style="white-space:nowrap">${chip(p.col)}${esc(p.col)}</td><td class="hide-s">${esc(p.spec)}</td><td style="white-space:nowrap">${esc((p.d0||'').slice(5))} → ${esc((p.d1||'').slice(5))}</td><td class="r">${p.o.lots}</td><td class="r"><b style="color:${p.o.rate>=.3?'var(--red)':'inherit'}">${pct(p.o.rate)}</b></td><td class="r hide-s">${p.o.dpg.toFixed(1)}</td><td>${esc(p.o.top[0]?dn(p.o.top[0][0]):'-')}</td></tr>`).join('')+'</tbody>';
+}
+$('#poTbl').addEventListener('click',e=>{const th=e.target.closest('th[data-s]');if(th){poSort=th.dataset.s;renderAnalysis();return}const tr=e.target.closest('tr[data-po]');if(tr){selPO=tr.dataset.po;LS.set('po',selPO);$('#pSel').value='';location.hash='po'}});
+['fSt','fFrom','fTo','fMc','fSd','fCus','fCol'].forEach(id=>$('#'+id).addEventListener('change',renderAnalysis));$('#fPo').addEventListener('input',renderAnalysis);
+
+// ---------- PO detail ----------
+let selPO=LS.get('po',''),pSort='d';
+function poGroups(){const m=new Map();for(const r of ALL){if(!r.po)continue;if(!m.has(r.po))m.set(r.po,[]);m.get(r.po).push(r)}
+  return[...m].map(([k,a])=>{let hold=0,d1='';for(const r of a){if(r._f=='HOLD')hold++;if((r.d||'')>d1)d1=r.d}return{k,a,lots:a.length,hold,rate:hold/a.length,d1,cus:a[0].cus,col:a[0].col}})}
+function renderPOList(){const q=$('#pSel').value.trim().toLowerCase();let gs=poGroups();
+  if(q)gs=gs.filter(g=>[g.k,g.cus,g.col].join(' ').toLowerCase().includes(q));
+  gs.sort((a,b)=>pSort=='rate'?b.rate-a.rate||b.lots-a.lots:pSort=='lots'?b.lots-a.lots:b.d1.localeCompare(a.d1));
+  if(!selPO||!ALL.some(r=>r.po==selPO)){const g=gs[0]||poGroups().sort((a,b)=>b.d1.localeCompare(a.d1))[0];selPO=g?g.k:''}
+  $('#pSort').innerHTML=[['d',T2('ล่าสุด','Latest')],['rate',T2('HOLD สูง','Most HOLD')],['lots',T2('lot มาก','Most lots')]].map(([k,l])=>`<button type="button" data-ps="${k}" aria-pressed="${pSort==k}">${esc(l)}</button>`).join('');
+  $('#pList').innerHTML=gs.length?gs.map(g=>`<button type="button" class="pi" data-po="${esc(g.k)}" ${g.k==selPO?'aria-current="true"':''}><b>${esc(g.k)}</b><span class="r"><b style="color:${g.k!=selPO&&g.rate>=.35?'var(--red)':'inherit'}">${pct(g.rate)}</b></span><span class="sm mut">${chip(g.col)}${esc(g.cus||'')} · ${esc((g.d1||'').slice(5))}</span><span class="sm mut r">${g.lots} lot</span></button>`).join(''):`<p class="mut sm">${T2('ไม่พบ PO','No PO found')}</p>`}
+$('#pSort').addEventListener('click',e=>{const b=e.target.closest('[data-ps]');if(b){pSort=b.dataset.ps;renderPOList()}});
+$('#pList').addEventListener('click',e=>{const b=e.target.closest('[data-po]');if(b){selPO=b.dataset.po;LS.set('po',selPO);renderPO();if(innerWidth<860)$('#poBody').scrollIntoView()}});
+$('#pSel').addEventListener('input',()=>{renderPOList()});
+$('#pSel').addEventListener('change',()=>{const v=$('#pSel').value.trim();if(ALL.some(r=>r.po==v)){selPO=v;LS.set('po',v);renderPO()}});
+function delta(a,b,fmt,lowGood=true){const d=a-b;if(Math.abs(d)<1e-9)return'';const bad=lowGood?d>0:d<0;return`<div class="sm ${bad?'up':'dn2'}">${d>0?'▲':'▼'} ${fmt(Math.abs(d))} ${T2('เทียบโรงงาน','vs factory')}</div>`}
+function lotTot(r,h){return clsTot((r.s||{})[h])}
+function renderPO(){renderPOList();const po=selPO,rs=ALL.filter(r=>r.po==po),el=$('#poBody');
+  if(!po||!rs.length){el.innerHTML=`<p class="empty">${T2('ยังไม่มีข้อมูล PO','No PO data yet')}</p>`;return}
+  const o=stats(rs),a=[...rs].sort((x,y)=>(x.d||'').localeCompare(y.d||'')||String(x.sz).localeCompare(String(y.sz))||String(x.lot).localeCompare(String(y.lot),undefined,{numeric:true}));
+  const sts=[...new Set(rs.map(r=>r.st))],fac=stats(ALL.filter(r=>sts.includes(r.st))),f0=a[0];
+  const mcs=[...new Set(rs.map(r=>'MC'+r.mc+' '+(r.sd||'')))].join(', ');
+  const top=o.top[0];
+  // plan
+  const pl=PLAN.filter(p=>p.po==po),plan={};pl.forEach(p=>Object.entries(p.sz||{}).forEach(([k,v])=>plan[k]=(plan[k]||0)+v));
+  const sizes=[...new Set([...Object.keys(plan),...rs.map(r=>r.sz)])];
+  const bySz=sizes.map(sz=>{const x=rs.filter(r=>r.sz==sz),dry=x.filter(r=>r.st=='dry');return{sz,plan:plan[sz]||0,lots:x.length,dry:dry.length,hold:x.filter(r=>r._f=='HOLD').length,top:stats(x).top[0]}}).sort((p,q)=>q.lots-p.lots||q.plan-p.plan);
+  const planTot=Object.values(plan).reduce((s,v)=>s+v,0);
+  el.innerHTML=`<h1>PO ${esc(po)}: HOLD ${pct(o.rate)}</h1>
+  <p class="mut">${esc(f0.cus||'')} · ${chip(f0.col)}${esc(f0.col||'')} · ${esc(f0.spec||'')} ${esc(f0.cuff||'')} · ${esc(mcs)} · ${esc(f0.d)} → ${esc(a[a.length-1].d)}</p>
+  <p>${o.hold?T2(`${o.hold} จาก ${o.lots} lot ถูก HOLD ตำหนิหลักคือ ${dn(top[0])} (${Math.round(top[1]/o.def*100)}% ของตำหนิใน PO นี้).`,`${o.hold} of ${o.lots} lots were put on HOLD. The main defect is ${dn(top[0])} (${Math.round(top[1]/o.def*100)}% of this PO's defects).`):T2('ไม่มี lot ที่ HOLD','No lots on HOLD.')}</p>
+  <div class="figs">
+   <div><div class="sm mut">${T2('lot ที่ตรวจ','Lots inspected')}</div><div class="big">${o.lots}</div>${planTot?`<div class="sm mut">${T2('ตามแผน','planned')} ${planTot}</div>`:''}</div>
+   <div><div class="sm mut">${T2('อัตรา HOLD','Hold rate')}</div><div class="big">${pct(o.rate,1)}</div>${delta(o.rate,fac.rate,x=>(x*100).toFixed(1)+' pts')}</div>
+   <div><div class="sm mut">${T2('ตำหนิ/100 ชิ้น','Defects per 100')}</div><div class="big">${o.dpg.toFixed(1)}</div>${delta(o.dpg,fac.dpg,x=>x.toFixed(1))}</div>
+   <div><div class="sm mut">Cr / Ma / Mi</div><div class="big s">${o.cls.cr} / ${o.cls.ma} / ${o.cls.mi}</div></div></div>
+  <h2>${T2('ผลแต่ละขั้นตอน','Result at each stage')}</h2>
+  <div class="stg">${Object.keys(STG).map(k=>{const x=rs.filter(r=>r.st==k);if(!x.length)return`<div><b>${esc(STG[k][L])}</b><div class="sm mut">${T2('ยังไม่มีบันทึก','No records yet')}</div></div>`;const s2=stats(x);return`<div><b>${esc(STG[k][L])}</b><div class="big" style="color:${s2.rate>=.35?'var(--red)':'inherit'}">${pct(s2.rate)}</div><div class="sm mut">HOLD ${s2.hold}/${s2.lots} lot · ${esc(s2.top[0]?dn(s2.top[0][0]):'-')}</div></div>`}).join('')}</div>
+  <div class="grid2 eq">
+   <div class="panel"><h2>${T2('อัตรา HOLD รายวัน','Hold rate by day')}</h2><div class="fig" id="poFig"><svg id="poSvg" role="img" aria-label="Hold rate by day"></svg></div><p class="sm mut">${T2('ตามวันที่ตรวจ/วันที่ออก lot ตัวเลขด้านล่าง = จำนวน lot, แท่งจาง = น้อยกว่า 3 lot','By lot date; number under each bar = lots; faded = fewer than 3 lots')}</p></div>
+   <div class="panel"><h2>${T2('Pareto ข้อบกพร่องของ PO นี้','Defect Pareto for this PO')}</h2><div class="rows w">${paretoHTML(o,12)}</div></div>
+  </div>
+  <div class="panel" style="margin-top:24px"><h2>${T2('แผนผลิต เทียบกับที่ตรวจ ตาม SIZE','Plan vs inspected by size')}</h2>
+   ${planTot?'':`<p class="sm mut">${T2('ไม่พบ PO นี้ในแผนผลิต (ไฟล์แผนที่มีเป็นของเดือนตุลาคมเท่านั้น)','This PO is not in the production plan (the plan file covers October only).')}</p>`}
+   <div class="scroll"><table><thead><tr><th>SIZE</th>${planTot?`<th class="r">${T2('lot ตามแผน','Planned lots')}</th>`:''}<th class="r">${T2('lot ที่ตรวจ','Lots inspected')}</th><th class="r">HOLD</th><th class="r">%</th><th>${T2('ตำหนิอันดับ 1','Top defect')}</th></tr></thead><tbody>${bySz.map(b=>`<tr><td><b>${esc(b.sz)}</b></td>${planTot?`<td class="r">${b.plan||'-'}</td>`:''}<td class="r">${b.lots}${planTot&&b.plan&&b.dry<b.plan?` <span class="sm mut">(${T2('ขาด','short')} ${b.plan-b.dry})</span>`:''}</td><td class="r">${b.hold}</td><td class="r"><b style="color:${b.lots&&b.hold/b.lots>=.35?'var(--red)':'inherit'}">${b.lots?pct(b.hold/b.lots):'-'}</b></td><td>${esc(b.top?dn(b.top[0]):'-')}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="grid4" style="margin-top:24px">${bkPanel(T2('เครื่อง · ฝั่ง','Machine · side'),group(rs,r=>'MC'+r.mc+' '+(r.sd||'')))}${bkPanel(T2('มือที่เกินเกณฑ์','Hand that failed the limit'),['L','R','P'].map(hd=>{let lots=0,hold=0;for(const r of rs){const s=r.s&&r.s[hd];if(!s)continue;lots++;const x=clsTot(s);if(x.cr>=1||x.ma>=4||x.mi>=11)hold++}return{k:SIDE[hd][L],o:{lots,hold,rate:lots?hold/lots:0,top:[]}}}).filter(g=>g.o.lots))}</div>
+  <div class="panel" style="margin-top:24px"><h2>${T2('ทุก lot ของ PO นี้','Every lot in this PO')}</h2>
+   <div class="strip" style="margin-bottom:12px">${a.map(r=>`<span class="${r._f=='HOLD'?'h':''}" title="${esc(r.d+' '+sn(r.st)+' MC'+r.mc+' '+(r.sd||'')+' '+r.sz+' lot '+r.lot+' '+r._f)}"></span>`).join('')}</div>
+   <div class="scroll"><table><thead><tr><th>${T2('วันที่','Date')}</th><th>${T2('ขั้นตอน','Stage')}</th><th>MC</th><th>SIZE</th><th>LOT</th><th class="r">L Cr/Ma/Mi</th><th class="r">R Cr/Ma/Mi</th><th class="hide-s">${T2('ตำหนิหลัก','Main defect')}</th><th>${T2('ผล','Result')}</th></tr></thead><tbody>${a.map(r=>{const l=lotTot(r,'L'),rr=lotTot(r,'R'),p=lotTot(r,'P'),t1=stats([r]).top[0];const f=(x,lim)=>x>=lim?`<b class="up">${x}</b>`:x;const c=x=>`${f(x.cr,1)}/${f(x.ma,4)}/${f(x.mi,11)}`;return`<tr><td style="white-space:nowrap">${esc(r.d)}</td><td>${esc(sn(r.st))}</td><td style="white-space:nowrap">${esc(r.mc)} ${esc(r.sd||'')}</td><td>${esc(r.sz)}</td><td>${esc(r.lot)}</td><td class="r">${r.s&&r.s.P?c(p):c(l)}</td><td class="r">${r.s&&r.s.R?c(rr):'-'}</td><td class="hide-s">${esc(t1?dn(t1[0])+' ('+t1[1]+')':'-')}</td><td><span class="pill ${r._f}">${r._f}</span></td></tr>`}).join('')}</tbody></table></div>
+   <p><button id="poCsv">${T2('ส่งออก CSV ของ PO นี้','Export this PO as CSV')}</button> <span class="sm mut" id="poCsvMsg"></span></p></div>`;
+  bars('poSvg',series(rs,d=>d),3);barRO.observe($('#poFig'));
+  $('#poCsv').addEventListener('click',()=>exportCSV(rs,'po-'+po.replace(/[^A-Za-z0-9]+/g,'-'),$('#poCsvMsg')));
+}
+
+// ---------- records ----------
+let rLim=100,delArm=null;
+function renderRecords(){const q=$('#rQ').value.trim().toLowerCase(),st=$('#rSt').value,s=$('#rS').value;
+  const rs=ALL.filter(r=>(!st||r.st==st)&&(!s||r._f==s)&&(!q||[r.po,r.cus,r.col,r.lot,r.sz,r.by,r.spec].join(' ').toLowerCase().includes(q)));
+  $('#rCount').textContent=T2(`${rs.length.toLocaleString()} รายการ`,`${rs.length.toLocaleString()} records`);
+  $('#rTbl').innerHTML=`<thead><tr><th>${T2('วันที่','Date')}</th><th>${T2('ขั้นตอน','Stage')}</th><th>MC</th><th>PO</th><th class="hide-s">${T2('ลูกค้า','Customer')}</th><th>${T2('สี','Colour')}</th><th>SIZE</th><th>LOT</th><th class="r">Cr/Ma/Mi</th><th>${T2('ผล','Result')}</th><th></th></tr></thead><tbody>`+rs.slice(0,rLim).map(r=>{const x={cr:0,ma:0,mi:0};Object.values(r.s||{}).forEach(s=>{const c=clsTot(s);x.cr+=c.cr;x.ma+=c.ma;x.mi+=c.mi});
+    return`<tr><td style="white-space:nowrap">${esc(r.d)}</td><td>${esc(sn(r.st))}</td><td style="white-space:nowrap">${esc(r.mc)} ${esc(r.sd)}</td><td>${esc(r.po)}</td><td class="hide-s">${esc(r.cus)}</td><td style="white-space:nowrap">${chip(r.col)}${esc(r.col)}</td><td>${esc(r.sz)}</td><td>${esc(r.lot)}</td><td class="r">${x.cr}/${x.ma}/${x.mi}</td><td><span class="pill ${r._f}">${r._f}</span>${r.ov?' *':''}</td><td style="white-space:nowrap">${db&&canEditRec(r)?`<button data-ed="${esc(r.id)}">${T2('แก้ไข','Edit')}</button>${isSup()?` <button data-del="${esc(r.id)}">${delArm==r.id?T2('ยืนยันลบ','Confirm delete'):T2('ลบ','Delete')}</button>`:''}`:''}</td></tr>`}).join('')+'</tbody>';
+  $('#rMore').style.display=rs.length>rLim?'':'none'}
+$('#rQ').addEventListener('input',()=>{rLim=100;renderRecords()});$('#rSt').addEventListener('change',renderRecords);$('#rS').addEventListener('change',renderRecords);$('#rMore').addEventListener('click',()=>{rLim+=200;renderRecords()});
+$('#rTbl').addEventListener('click',async e=>{const ed=e.target.closest('[data-ed]'),de=e.target.closest('[data-del]');
+  if(ed){loadForm(ALL.find(r=>r.id==ed.dataset.ed));location.hash='entry'}
+  if(de){const id=de.dataset.del;if(delArm!=id){delArm=id;renderRecords();return}delArm=null;const r=ALL.find(x=>x.id==id);try{await writeRec({...r,del:1});toast(T2('ลบแล้ว','Deleted'))}catch(err){toast(errMsg(err))}}});
+
+// ---------- entry ----------
+let F={st:'dry',s:{}},editId=null;
+function segs(){$('#stSeg').innerHTML=Object.keys(STG).map(k=>`<button type="button" data-st="${k}" aria-pressed="${F.st==k}">${esc(STG[k][L])}</button>`).join('');
+  $('#guess').innerHTML=STG[F.st].guess?`<div class="note">${T2(`แบบฟอร์ม${STG[F.st].th}นี้เป็นร่างแรกที่เดาจากฟอร์ม Q แห้ง กรุณาส่งตัวอย่างใบตรวจจริงมาเพื่อปรับรายการข้อบกพร่องและเกณฑ์ให้ถูกต้อง`,`This ${STG[F.st].en} form is a first guess based on the dry QC sheet. Send a real sample sheet so the defect list and limits can be corrected.`)}</div>`:''}
+$('#stSeg').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(!b)return;F.st=b.dataset.st;const s={};STG[F.st].sides.forEach(x=>s[x]={});F.s=s;segs();dTable();live();draft()});
+function dTable(){const st=STG[F.st],q=$('#dFind').value.trim().toLowerCase(),used=$('#dUsed').checked;let h=`<thead><tr><th>${T2('ข้อบกพร่อง','Defect')}</th>${st.sides.map(s=>`<th style="text-align:center">${esc(SIDE[s][L])}</th>`).join('')}</tr></thead><tbody>`;
+  for(const k of['cr','ma','mi']){const codes=st.codes.filter(c=>D[c].k==k&&(!q||(D[c].th+' '+D[c].en+' '+c).toLowerCase().includes(q))&&(!used||st.sides.some(s=>F.s[s]&&F.s[s][c])));if(!codes.length)continue;
+    h+=`<tr class="cls"><td>${esc(CLS[k][L])}</td>${st.sides.map(s=>`<td style="text-align:center" id="t-${k}-${s}"></td>`).join('')}</tr>`;
+    h+=codes.map(c=>`<tr><td class="dn">${esc(D[c][L])}${L=='th'?`<small>${esc(D[c].en)}</small>`:`<small>${esc(D[c].th)}</small>`}</td>${st.sides.map(s=>{const v=(F.s[s]||{})[c]||0;return`<td><div class="ctr"><button type="button" data-d="-1" data-c="${c}" data-s="${s}" aria-label="−">−</button><input inputmode="numeric" id="n-${c}-${s}" data-c="${c}" data-s="${s}" value="${v||''}" class="${v?'has':''}" placeholder="0"><button type="button" data-d="1" data-c="${c}" data-s="${s}" aria-label="+">+</button></div></td>`}).join('')}</tr>`).join('')}
+  $('#dTbl').innerHTML=h+'</tbody>';live()}
+function setN(c,s,v){v=Math.max(0,Math.floor(+v||0));F.s[s]=F.s[s]||{};if(v)F.s[s][c]=v;else delete F.s[s][c];const i=$('#n-'+c+'-'+s);if(i){i.value=v||'';i.classList.toggle('has',!!v)}live();draft()}
+$('#dTbl').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;setN(b.dataset.c,b.dataset.s,((F.s[b.dataset.s]||{})[b.dataset.c]||0)+ +b.dataset.d)});
+$('#dTbl').addEventListener('change',e=>{const i=e.target.closest('input[data-c]');if(i)setN(i.dataset.c,i.dataset.s,i.value)});
+$('#dFind').addEventListener('input',dTable);$('#dUsed').addEventListener('change',dTable);
+function live(){const st=STG[F.st];let any='PASS';const parts=st.sides.map(s=>{const x=clsTot(F.s[s]);const h=x.cr>=1||x.ma>=4||x.mi>=11;if(h)any='HOLD';
+    for(const k of['cr','ma','mi']){const td=$(`#t-${k}-${s}`);if(td){td.textContent=x[k];td.style.color=x[k]>=CLS[k].lim?'var(--red)':''}}
+    return`<div class="side"><b>${esc(SIDE[s][L])}</b> <span class="pill ${h?'HOLD':'PASS'}">${h?'HOLD':'PASS'}</span><br><span class="num">Cr ${x.cr} · Ma ${x.ma} · Mi ${x.mi}</span></div>`});
+  const ov=$('#eOv').value,fin2=ov||any;
+  $('#live').innerHTML=`<div><div class="sm mut">${T2('ผล lot','Lot result')}</div><span class="pill ${fin2}" style="font-size:20px;padding:4px 14px">${fin2}</span>${ov&&ov!=any?`<div class="sm" style="color:var(--amb)">${T2('กติกาให้ ','Rule says ')+any}</div>`:''}</div>`+parts.join('')}
+$('#eOv').addEventListener('change',()=>{live();draft()});
+const FIELDS=['d','ld','mc','sd','po','cus','col','spec','cuff','sz','lot','n','th','wt','ln','by','note'],FID={d:'eD',ld:'eLd',mc:'eMc',sd:'eSd',po:'ePo',cus:'eCus',col:'eCol',spec:'eSpec',cuff:'eCuff',sz:'eSz',lot:'eLot',n:'eN',th:'eTh',wt:'eWt',ln:'eLn',by:'eBy',note:'eNote'};
+function today(){const x=new Date();return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
+function readForm(){const r={st:F.st};FIELDS.forEach(f=>{const v=$('#'+FID[f]).value.trim();if(v)r[f]=f=='n'?+v:f=='col'?v.toUpperCase():v});r.s={};STG[F.st].sides.forEach(s=>r.s[s]={...(F.s[s]||{})});const ov=isSup()?$('#eOv').value:'';if(ov)r.ov=ov;return r}
+function loadForm(r){if(!r)return;editId=r.id;F.st=r.st||'dry';F.s=JSON.parse(JSON.stringify(r.s||{}));STG[F.st].sides.forEach(s=>F.s[s]=F.s[s]||{});FIELDS.forEach(f=>$('#'+FID[f]).value=r[f]??(f=='n'?50:''));$('#eOv').value=r.ov||'';segs();dTable();$('#save').textContent=T2('บันทึกการแก้ไข','Save changes')}
+function draft(){LS.set('draft',{...readForm(),editId})}
+$('#frm').addEventListener('input',e=>{if(e.target.id=='eBy')LS.set('by',e.target.value);draft()});
+$('#ePo').addEventListener('change',()=>{const po=$('#ePo').value.trim();const r=ALL.find(x=>x.po==po)||PLAN.find(x=>x.po==po);if(!r)return;[['cus','eCus'],['col','eCol'],['cuff','eCuff'],['mc','eMc'],['sd','eSd']].forEach(([f,id])=>{if(!$('#'+id).value&&r[f])$('#'+id).value=r[f]});if(!$('#eSpec').value)$('#eSpec').value=r.spec||(r.type?r.type+' '+(r.thlen||''):'');draft()});
+function resetCounts(keepHeader){const s={};STG[F.st].sides.forEach(x=>s[x]={});F.s=s;editId=null;$('#eOv').value='';$('#eNote').value='';$('#save').textContent=t('save');
+  if(!keepHeader){FIELDS.forEach(f=>{if(f!='by')$('#'+FID[f]).value=''});$('#eN').value=50;$('#eD').value=today()}dTable();draft()}
+$('#clr').addEventListener('click',()=>resetCounts(false));
+$('#frm').addEventListener('submit',async e=>{e.preventDefault();if(db&&!canAdd()){toast(T2('สิทธิ์ของคุณดูได้อย่างเดียว','Your access is view only'));return}if(!db){toast(T2('บันทึกไม่ได้: ยังไม่ได้เชื่อมต่อฐานข้อมูล','Cannot save: storage not connected'));return}
+  const r=readForm();const old=editId?ALL.find(x=>x.id==editId):null;
+  r.id=editId||('q-'+r.st+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6));if(old&&old.src)r.src=old.src;
+  if(old&&old.rs&&!r.ov)r.rs=old.rs;
+  $('#save').disabled=true;
+  try{await writeRec(r);
+    toast(T2(`บันทึกแล้ว: PO ${r.po} lot ${r.lot} = ${r.ov||rule(r)}`,`Saved: PO ${r.po} lot ${r.lot} = ${r.ov||rule(r)}`));
+    const ln=$('#eLot').value;if(!editId&&/^\d+$/.test(ln))$('#eLot').value=String(+ln+1).padStart(ln.length,'0');resetCounts(true)}
+  catch(err){toast(errMsg(err))}finally{$('#save').disabled=false}});
+function errMsg(err){console.error(err);if(err&&(err.status==401||err.code=='42501'||/JWT|row-level/i.test(err.message||'')))return T2('ไม่มีสิทธิ์บันทึก ลองออกจากระบบแล้วเข้าใหม่','Not allowed to save. Try signing out and in again');return T2('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง','Save failed. Check the internet connection and try again')}
+function toast(m){const el=$('#toast');el.textContent=m;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',3500)}
+function roNote(){const nm=dbState=='nomember'?`<div class="note">${T2('บัญชีนี้ยังไม่ได้รับสิทธิ์ใช้ระบบ QC แจ้งผู้ดูแลระบบให้เพิ่มชื่อคุณ','This account has not been given access to QC yet. Ask the admin to add you.')}</div>`:'';const gb=$('#gMsg');if(gb)gb.innerHTML=nm;$('#roMsg').innerHTML=nm?'':dbState=='nocfg'?`<div class="note">${T2('ยังไม่ได้ใส่ค่า Supabase ในไฟล์ index.html','Supabase settings are not filled in yet in index.html')}</div>`:dbState=='err'?`<div class="note">${T2('โหลดข้อมูลไม่สำเร็จ ตรวจอินเทอร์เน็ต','Could not load data. Check the internet connection.')}</div>`:''}
+
+// ---------- storage: Supabase table public.qc_lots ----------
+let sb=null,role=null;
+const ROLES={viewer:['ผู้ดู','Viewer'],inspector:['ผู้ตรวจ','Inspector'],supervisor:['หัวหน้า QC','Supervisor'],admin:['ผู้ดูแลระบบ','Admin']};
+const rn=k=>ROLES[k]?ROLES[k][L=='th'?0:1]:T2('ไม่มีสิทธิ์','No access');
+const isSup=()=>role=='supervisor'||role=='admin';
+const canAdd=()=>role=='inspector'||isSup();
+const canEditRec=r=>isSup()||(role=='inspector'&&r.cb==uid&&r.ca&&Date.now()-r.ca<864e5);
+function applyRole(){document.body.dataset.role=role||'';$('#eOv').disabled=!isSup();if(!isSup())$('#eOv').value='';
+  document.querySelectorAll('[data-v=entry]').forEach(a=>a.style.display=canAdd()?'':'none');document.querySelectorAll('[data-v=users]').forEach(a=>a.style.display=role=='admin'?'':'none');
+  $('#who').textContent=(sb&&uid?($('#who').dataset.email||'')+' · '+rn(role):'')}
+const toRow=r=>({id:r.id,stage:r.st,insp_date:r.d,lot_date:r.ld||null,mc:r.mc||null,side:r.sd||null,po:r.po||null,customer:r.cus||null,colour:r.col||null,spec:r.spec||null,cuff:r.cuff||null,size:r.sz||null,lot_no:r.lot||null,sample:+r.n||50,thickness:r.th||null,weight:r.wt||null,length:r.ln||null,inspector:r.by||null,note:r.note||null,defects:r.s||{},recorded_result:r.rs||null,override_result:r.ov||null,source:r.src||'app',deleted:!!r.del});
+const fromRow=o=>{const r={id:o.id,st:o.stage,d:o.insp_date,ld:o.lot_date,mc:o.mc,sd:o.side,po:o.po,cus:o.customer,col:o.colour,spec:o.spec,cuff:o.cuff,sz:o.size,lot:o.lot_no,n:o.sample,th:o.thickness,wt:o.weight,ln:o.length,by:o.inspector,note:o.note,s:o.defects||{},rs:o.recorded_result,ov:o.override_result,src:o.source,at:Date.parse(o.updated_at)||0,cb:o.created_by,ca:Date.parse(o.created_at)||0};for(const k in r)if(r[k]==null)delete r[k];return r};
+async function writeRec(r){
+  if(r.del){const{error}=await sb.from('qc_lots').update({deleted:true}).eq('id',r.id);if(error)throw error;LIVE.delete(r.id);rebuild();return}
+  const{data,error}=await sb.from('qc_lots').upsert(toRow(r)).select().single();if(error)throw error;LIVE.set(r.id,fromRow(data));rebuild()}
+async function loadAll(){
+  const m=new Map();
+  for(let from=0;;from+=1000){const{data,error}=await sb.from('qc_lots').select('*').eq('deleted',false).order('id').range(from,from+999);if(error)throw error;data.forEach(o=>m.set(o.id,fromRow(o)));if(data.length<1000)break}
+  LIVE=m;dbState='ok';roNote();rebuild()}
+function staffEmail(u){u=u.trim();const dom=(window.QC_CONFIG||{}).staffDomain;return u.includes('@')||!dom?u:u+'@'+dom}
+async function signedIn(user){uid=user.id;
+  try{const{data}=await sb.from('qc_members').select('role').eq('user_id',user.id).maybeSingle();role=data?data.role:null}catch(e){role=null}
+  canWrite=canAdd();db=role?true:null;dbState=role?'ok':'nomember';$('#login').classList.remove('on');$('#who').dataset.email=user.email||'';applyRole();$('#out').style.display='';if(!$('#eBy').value)$('#eBy').value=(user.email||'').split('@')[0];
+  roNote();if(!role){render();return}
+  try{await loadAll();impNote()}catch(e){console.error(e);dbState='err';roNote()}}
+async function impNote(){const el=$('#imp');if(role!='admin'){el.innerHTML='';return}
+  const{count}=await sb.from('qc_lots').select('id',{count:'exact',head:true}).eq('source','excel');
+  el.innerHTML=count?'':`<div class="note">${T2('ยังไม่มีข้อมูล Q แห้งเดิม 2,631 lot จากไฟล์ Excel ในฐานข้อมูล','The 2,631 past dry QC lots from Excel are not in the database yet.')} <button id="impB" class="pri">${T2('นำเข้าเลย','Import now')}</button> <span id="impP" class="sm"></span></div>`;
+  const b=$('#impB');if(b)b.addEventListener('click',async()=>{b.disabled=true;try{const j=await (await fetch('history.json')).json();const rows=j.recs.map(r=>toRow({...r,st:'dry',src:'excel'}));
+    for(let i=0;i<rows.length;i+=300){const{error}=await sb.from('qc_lots').upsert(rows.slice(i,i+300),{onConflict:'id',ignoreDuplicates:true});if(error)throw error;$('#impP').textContent=Math.min(i+300,rows.length)+' / '+rows.length}
+    await loadAll();el.innerHTML='';toast(T2('นำเข้าข้อมูลเดิมเรียบร้อย','Past lots imported'))}catch(e){console.error(e);$('#impP').textContent=T2('นำเข้าไม่สำเร็จ: ','Import failed: ')+(e.message||'')}b.disabled=false})}
+async function connect(){
+  const c=window.QC_CONFIG||{};
+  if(!c.url||!c.key||!window.supabase){dbState='nocfg';roNote();$('#aTitle').textContent=T2('ยังไม่ได้เชื่อมต่อฐานข้อมูล','Database not connected yet');return}
+  sb=window.supabase.createClient(c.url,c.key);
+  const{data}=await sb.auth.getSession();
+  if(data&&data.session)signedIn(data.session.user);else $('#login').classList.add('on');
+  sb.auth.onAuthStateChange((ev,s)=>{if(ev=='SIGNED_OUT'){$('#login').classList.add('on');LIVE=new Map();rebuild();$('#who').textContent='';$('#out').style.display='none'}});
+  setInterval(()=>{if(uid&&document.visibilityState=='visible')loadAll().catch(()=>{})},120000);
+}
+$('#lgf').addEventListener('submit',async e=>{e.preventDefault();$('#lgErr').textContent='';$('#lgB').disabled=true;
+  const{data,error}=await sb.auth.signInWithPassword({email:staffEmail($('#lgU').value),password:$('#lgP').value});$('#lgB').disabled=false;
+  if(error){$('#lgErr').textContent=T2('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง','Wrong username or password');return}$('#lgP').value='';signedIn(data.user)});
+$('#out').addEventListener('click',()=>sb&&sb.auth.signOut());
+$('#lgLang').addEventListener('click',()=>$('#lang').click());
+
+// ---------- users (admin) ----------
+async function renderUsers(){if(role!='admin'||!sb){$('#uTbl').innerHTML=`<tr><td class="mut">${T2('เฉพาะผู้ดูแลระบบ','Admins only')}</td></tr>`;$('#hTbl').innerHTML='';return}
+  const{data,error}=await sb.rpc('qc_list_users');if(error){$('#uTbl').innerHTML=`<tr><td>${esc(error.message)}</td></tr>`;return}
+  const opts=k=>['','viewer','inspector','supervisor','admin'].map(x=>`<option value="${x}" ${x==(k||'')?'selected':''}>${esc(rn(x||null))}</option>`).join('');
+  $('#uTbl').innerHTML=`<thead><tr><th>${T2('บัญชี','Account')}</th><th>${T2('เข้าใช้ล่าสุด','Last sign-in')}</th><th>${T2('สิทธิ์','Access')}</th></tr></thead><tbody>`+data.map(u=>`<tr><td>${esc(u.email)}</td><td style="white-space:nowrap">${esc(u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString():'-')}</td><td>${u.user_id==uid?`<b>${esc(rn(u.role))}</b> <span class="sm mut">(${T2('คุณ','you')})</span>`:`<select data-u="${esc(u.user_id)}" style="max-width:14em">${opts(u.role)}</select>`}</td></tr>`).join('')+'</tbody>';
+  const hs=await sb.rpc('qc_recent_changes',{p_limit:50});const hd=hs.data||[];
+  $('#hTbl').innerHTML=hd.length?`<thead><tr><th>${T2('เวลา','When')}</th><th>${T2('โดย','By')}</th><th>PO</th><th>SIZE</th><th>LOT</th><th></th></tr></thead><tbody>`+hd.map(x=>`<tr><td style="white-space:nowrap">${esc(new Date(x.changed_at).toLocaleString())}</td><td>${esc(x.email||'-')}</td><td>${esc(x.po)}</td><td>${esc(x.size)}</td><td>${esc(x.lot_no)}</td><td>${x.was_deleted?T2('ลบแล้ว','deleted'):T2('แก้ไข','edited')}</td></tr>`).join('')+'</tbody>':`<tbody><tr><td class="mut">${T2('ยังไม่มีการแก้ไข','No edits yet')}</td></tr></tbody>`}
+$('#uTbl').addEventListener('change',async e=>{const s=e.target.closest('select[data-u]');if(!s)return;s.disabled=true;const{error}=await sb.rpc('qc_set_role',{p_user:s.dataset.u,p_role:s.value||null});s.disabled=false;toast(error?T2('บันทึกไม่สำเร็จ: ','Not saved: ')+error.message:T2('บันทึกสิทธิ์แล้ว','Access saved'));if(error)renderUsers()});
+
+// ---------- CSV ----------
+$('#csv').addEventListener('click',()=>exportCSV(filt(),'qc-export',$('#csvMsg')));
+async function exportCSV(rs,name,msg){const codes=CAT.map(x=>x[0]);const hd=['stage','date','lot_date','mc','side','po','customer','colour','spec','cuff','size','lot','sample','hand','critical','major','minor','hand_result','lot_result','inspector',...codes.map(c=>c+' '+D[c].en)];
+  const q=v=>{v=String(v??'');return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};const lines=[hd.map(q).join(',')];
+  for(const r of rs)for(const[h,s]of Object.entries(r.s||{})){const x=clsTot(s);lines.push([r.st,r.d,r.ld,r.mc,r.sd,r.po,r.cus,r.col,r.spec,r.cuff,r.sz,r.lot,r.n,h,x.cr,x.ma,x.mi,(x.cr>=1||x.ma>=4||x.mi>=11)?'HOLD':'PASS',r._f,r.by,...codes.map(c=>s[c]||0)].map(q).join(','))}
+  const data='﻿'+lines.join('\n');
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=name+'-'+today()+'.csv';document.body.appendChild(a);a.click();a.remove();msg.textContent=''}
+  catch(e){try{await navigator.clipboard.writeText(data);msg.textContent=T2('คัดลอก CSV ไปที่คลิปบอร์ดแล้ว','CSV copied to clipboard')}catch(e2){msg.textContent=T2('ส่งออกไม่ได้ในมุมมองนี้','Export is not available in this view')}}}
+
+// ---------- about ----------
+function about(){$('#aboutBody').innerHTML=L=='th'?`
+<h2>ขั้นตอนการบันทึก</h2><p>1. เลือกขั้นตอน (Q เปียก, Q แห้ง, Q แพ็ค) 2. กรอกหัวใบ: วันที่, MC, ฝั่ง, PO, SIZE, LOT (พิมพ์ PO ที่เคยมีแล้วระบบจะเติมลูกค้า สี สเปคให้) 3. กด + / − หรือพิมพ์จำนวนตำหนิของมือซ้ายและขวา 4. ผล PASS/HOLD ขึ้นทันทีด้านล่าง 5. กดบันทึก ระบบจะเก็บหัวใบไว้และเลื่อนเลข LOT ให้สำหรับ lot ถัดไป</p>
+<h2>กติกา PASS / HOLD</h2><p>สุ่ม 50 ชิ้นต่อข้าง lot จะ HOLD เมื่อข้างใดข้างหนึ่งมี Critical ≥1 หรือ Major ≥4 หรือ Minor ≥11 (Major AQL 2.5 รับ 3 ไม่รับ 4, Minor AQL 10 รับ 10 ไม่รับ 11) หัวหน้าเลือก "ผลตัดสิน" เพื่อกำหนดผลเองได้ ระบบจะแสดงว่าต่างจากกติกา</p>
+<h2>ข้อมูลเดิม</h2><p>ข้อมูล Q แห้ง MC2 และ MC3 จากไฟล์ Excel (2,631 lot, 25 ก.ย. ถึง 8 ธ.ค. 2026) ถูกนำเข้าฐานข้อมูลแล้ว ใช้ผล PASS/HOLD ตามที่บันทึกในไฟล์ รายการ Minor ของ MC2 (38 ข้อ) ถูกจับคู่กับรายการ MC3 (43 ข้อ) เป็นรายการเดียว 45 ข้อ</p>
+<h2>สิทธิ์การใช้งาน</h2><p>ผู้ดู: ดูผลวิเคราะห์และรายการเท่านั้น. ผู้ตรวจ: บันทึก lot ใหม่ และแก้ไข lot ของตัวเองได้ภายใน 24 ชั่วโมง. หัวหน้า QC: แก้ไขทุก lot, กำหนดผล PASS/HOLD เอง และลบ lot. ผู้ดูแลระบบ: ทำได้ทุกอย่าง กำหนดสิทธิ์ผู้ใช้ และดูประวัติการแก้ไข.</p>
+<h2>สิ่งที่ยังเป็นการคาดเดา</h2><p>ฟอร์ม Q เปียก ใช้รายการตำหนิเดียวกับ Q แห้ง ฟอร์ม Q แพ็ค ใช้ Critical/Major ของถุงมือ บวกรายการพิมพ์ ตัดขอบ และบรรจุที่เดาไว้ เกณฑ์ใช้ค่าเดียวกัน ชื่อภาษาอังกฤษของตำหนิเป็นคำแปลเบื้องต้น</p>`:`
+<h2>Recording a lot</h2><p>1. Pick the stage (wet, dry or packing QC). 2. Fill the header: date, MC, line side, PO, size, lot. Typing a known PO fills customer, colour and spec. 3. Tap + / − or type the defect counts for the left and right hand. 4. PASS or HOLD shows live in the bar at the bottom. 5. Save. The header stays and the lot number steps up for the next lot.</p>
+<h2>PASS / HOLD rule</h2><p>50 gloves are sampled per hand. A lot is on HOLD when either hand has Critical ≥1, Major ≥4 or Minor ≥11 (Major AQL 2.5 accept 3 reject 4; Minor AQL 10 accept 10 reject 11). A supervisor can set the decision by hand; the app shows when it differs from the rule.</p>
+<h2>Past data</h2><p>The MC2 and MC3 dry QC Excel logs (2,631 lots, 25 Sep to 8 Dec 2026) are loaded, using the PASS/HOLD written in the files. The MC2 minor list (38 items) is mapped onto the MC3 list (43 items) to make one list of 45.</p>
+<h2>Access levels</h2><p>Viewer: sees analysis and records only. Inspector: records new lots and can fix their own lots within 24 hours. Supervisor: edits any lot, sets PASS/HOLD by hand and deletes lots. Admin: everything, plus giving access and seeing the edit history.</p>
+<h2>Still a guess</h2><p>Wet QC uses the same defect list as dry QC. Packing QC uses the glove critical and major items plus guessed print, trim and packing items. Limits are the same for all stages. English defect names are working translations.</p>`}
+
+// ---------- routing, language, boot ----------
+const VIEWS=['analysis','entry','records','po','users','about'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'po';VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x==v));document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v==v));render();if(v=='analysis')requestAnimationFrame(()=>Object.keys(CH).forEach(drawBars))}
+function render(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'po';if(v=='analysis')renderAnalysis();if(v=='records')renderRecords();if(v=='po')renderPO();if(v=='about')about();if(v=='users')renderUsers()}
+function lang(){document.documentElement.lang=L;document.querySelectorAll('[data-t]').forEach(el=>el.textContent=t(el.dataset.t));$('#lang').textContent=L=='th'?'EN':'ไทย';$('#lgLang').textContent=L=='th'?'English':'ภาษาไทย';
+  $('#eOv').innerHTML=`<option value="">${T2('ตามกติกา','By rule')}</option><option value="PASS">PASS (${T2('กำหนดเอง','manual')})</option><option value="HOLD">HOLD (${T2('กำหนดเอง','manual')})</option>`;
+  $('#save').textContent=editId?T2('บันทึกการแก้ไข','Save changes'):t('save');segs();dTable();lists();roNote();if(typeof applyRole=='function'&&uid)applyRole();render()}
+$('#lang').addEventListener('click',()=>{const ov=$('#eOv').value;L=L=='th'?'en':'th';LS.set('lang',L);lang();$('#eOv').value=ov;live()});
+window.addEventListener('hashchange',route);
+// restore draft
+const dr=LS.get('draft',null);
+lang();
+if(dr&&dr.st){F.st=dr.st;FIELDS.forEach(f=>{if(dr[f]!=null)$('#'+FID[f]).value=dr[f]});F.s=dr.s||{};editId=dr.editId||null;$('#eOv').value=dr.ov||''}else{F.s={L:{},R:{}}}
+if(!$('#eD').value)$('#eD').value=today();if(!$('#eBy').value)$('#eBy').value=LS.get('by','');
+segs();dTable();route();
+$('#aTitle').textContent=T2('กำลังโหลดข้อมูล…','Loading data…');
+fetch('plan.json').then(r=>r.json()).then(j=>{SPECS=j.specs||[];PLAN=j.plan||[];lists()}).catch(()=>{});rebuild();
+connect();
+}
+</script>
+</body>
+</html>

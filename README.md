@@ -1,5 +1,7 @@
 # Glove QC report
 
+Live app: https://glove-qc.vercel.app (Vercel deploys every push to `main`).
+
 Web app for wet, dry and packing QC records, with PASS/HOLD by AQL and analysis by PO.
 
 - `index.html`: the whole app. Supabase settings are in `QC_CONFIG` at the top (project URL and publishable key, which are safe to publish).

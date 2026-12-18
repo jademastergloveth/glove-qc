@@ -126,6 +126,22 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 @media(max-width:700px){nav{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}header .wrap{justify-content:space-between}}
 @media(max-width:600px){#live{flex:1 1 100%!important;gap:12px!important}.ovl{flex:1;width:auto}.sticky .wrap{gap:8px 10px}.rows.w .row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 6em}table{font-size:13px}th,td{padding:5px 4px}.row{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.8em}.ctr button{min-width:38px}.ctr input{width:2.8em}.hide-s{display:none}.figs div{padding-left:0;border-left:0}}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .4s}}
+/* Master Glove company colours (masterglovethailand.com): dark green #004225, deep red #8E0000. PASS/HOLD keep their own green/red. */
+:root{--br:light-dark(#004225,#26784f);--br2:light-dark(#8e0000,#e06666);--brt:light-dark(#004225,#8fd3ad);--brh:light-dark(#004225,#0b2a1b)}
+header{background:var(--brh);border-bottom:4px solid var(--br2);color:#fff}
+header .brand,header .brand b{color:#fff}
+header nav a{color:#fff}header nav a:hover{background:rgba(255,255,255,.12)}
+header nav a[aria-current]{background:#fff;color:#004225}
+header #who{color:rgba(255,255,255,.85)}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.75)}header button:hover{background:rgba(255,255,255,.14)}
+header a:focus-visible,header button:focus-visible{outline-color:#fff}
+.login .brand{color:var(--brt)}.login .brand b{color:var(--br2)}
+h1,h2{color:var(--brt)}
+button.pri{background:var(--br);border-color:var(--br);color:#fff}button.pri:hover{filter:brightness(1.15);background:var(--br)}
+.seg{border-color:var(--br)}.seg button{border-left-color:var(--br)}.seg button:first-child{border-left:0}.seg button[aria-pressed=true]{background:var(--br);color:#fff}
+.pi[aria-current]{background:var(--br);color:#fff}
+th{border-bottom-color:var(--br)}.panel,.pList{border-top-color:var(--br)}.figs{border-color:var(--br)}.sticky{border-top-color:var(--br)}
+.bar i.k{background:var(--br)}
 </style>
 </head>
 <body>

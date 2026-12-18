@@ -183,7 +183,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
   <div class="hdr">
     <label><span data-t="eDate">วันที่ตรวจ</span><input type="date" id="eD" required></label>
     <label><span data-t="eLotDate">วันที่ออก LOT</span><input type="date" id="eLd"></label>
-    <label>MC<input id="eMc" list="mcList" required inputmode="numeric"></label>
+    <label>MC<select id="eMc" required><option value=""></option><option value="1">MC1</option><option value="2">MC2</option><option value="3">MC3</option><option value="4">MC4</option><option value="5">MC5</option></select></label>
     <label><span data-t="fSide">ฝั่ง</span><select id="eSd"><option>OFF</option><option>MDB</option></select></label>
     <label>PO<input id="ePo" list="poList" required></label>
     <label><span data-t="fCus">ลูกค้า</span><input id="eCus" list="cusList"></label>
@@ -544,12 +544,12 @@ async function exportCSV(rs,name,msg){const codes=CAT.map(x=>x[0]);const hd=['st
 function about(){$('#aboutBody').innerHTML=L=='th'?`
 <h2>ขั้นตอนการบันทึก</h2><p>1. เลือกขั้นตอน (Q เปียก, Q แห้ง, Q แพ็ค) 2. กรอกหัวใบ: วันที่, MC, ฝั่ง, PO, SIZE, LOT (พิมพ์ PO ที่เคยมีแล้วระบบจะเติมลูกค้า สี สเปคให้) 3. กด + / − หรือพิมพ์จำนวนตำหนิของมือซ้ายและขวา 4. ผล PASS/HOLD ขึ้นทันทีด้านล่าง 5. กดบันทึก ระบบจะเก็บหัวใบไว้และเลื่อนเลข LOT ให้สำหรับ lot ถัดไป</p>
 <h2>กติกา PASS / HOLD</h2><p>สุ่ม 50 ชิ้นต่อข้าง lot จะ HOLD เมื่อข้างใดข้างหนึ่งมี Critical ≥1 หรือ Major ≥4 หรือ Minor ≥11 (Major AQL 2.5 รับ 3 ไม่รับ 4, Minor AQL 10 รับ 10 ไม่รับ 11) หัวหน้าเลือก "ผลตัดสิน" เพื่อกำหนดผลเองได้ ระบบจะแสดงว่าต่างจากกติกา</p>
-<h2>ข้อมูลเดิม</h2><p>ข้อมูล Q แห้ง MC2 และ MC3 จากไฟล์ Excel (2,631 lot, 25 ก.ย. ถึง 8 ธ.ค. 2026) ถูกนำเข้าฐานข้อมูลแล้ว ใช้ผล PASS/HOLD ตามที่บันทึกในไฟล์ รายการ Minor ของ MC2 (38 ข้อ) ถูกจับคู่กับรายการ MC3 (43 ข้อ) เป็นรายการเดียว 45 ข้อ</p>
+<h2>ข้อมูลเดิม</h2><p>ข้อมูล Q แห้ง MC2 และ MC3 จากไฟล์ Excel (2,631 lot, 25 ก.ย. ถึง 8 ธ.ค. 2026) ถูกนำเข้าฐานข้อมูลแล้ว ใช้ผล PASS/HOLD ตามที่บันทึกในไฟล์ รายการ Minor ของ MC2 (38 ข้อ) ถูกจับคู่กับรายการ MC3 (43 ข้อ) เป็นรายการเดียว 45 ข้อ ใช้รายการตำหนิและเกณฑ์ AQL เดียวกันทุกเครื่อง (MC1 ถึง MC5) และทุกลูกค้า</p>
 <h2>สิทธิ์การใช้งาน</h2><p>ผู้ดู: ดูผลวิเคราะห์และรายการเท่านั้น. ผู้ตรวจ: บันทึก lot ใหม่ และแก้ไข lot ของตัวเองได้ภายใน 24 ชั่วโมง. หัวหน้า QC: แก้ไขทุก lot, กำหนดผล PASS/HOLD เอง และลบ lot. ผู้ดูแลระบบ: ทำได้ทุกอย่าง กำหนดสิทธิ์ผู้ใช้ และดูประวัติการแก้ไข.</p>
 <h2>สิ่งที่ยังเป็นการคาดเดา</h2><p>ฟอร์ม Q เปียก ใช้รายการตำหนิเดียวกับ Q แห้ง ฟอร์ม Q แพ็ค ใช้ Critical/Major ของถุงมือ บวกรายการพิมพ์ ตัดขอบ และบรรจุที่เดาไว้ เกณฑ์ใช้ค่าเดียวกัน ชื่อภาษาอังกฤษของตำหนิเป็นคำแปลเบื้องต้น</p>`:`
 <h2>Recording a lot</h2><p>1. Pick the stage (wet, dry or packing QC). 2. Fill the header: date, MC, line side, PO, size, lot. Typing a known PO fills customer, colour and spec. 3. Tap + / − or type the defect counts for the left and right hand. 4. PASS or HOLD shows live in the bar at the bottom. 5. Save. The header stays and the lot number steps up for the next lot.</p>
 <h2>PASS / HOLD rule</h2><p>50 gloves are sampled per hand. A lot is on HOLD when either hand has Critical ≥1, Major ≥4 or Minor ≥11 (Major AQL 2.5 accept 3 reject 4; Minor AQL 10 accept 10 reject 11). A supervisor can set the decision by hand; the app shows when it differs from the rule.</p>
-<h2>Past data</h2><p>The MC2 and MC3 dry QC Excel logs (2,631 lots, 25 Sep to 8 Dec 2026) are loaded, using the PASS/HOLD written in the files. The MC2 minor list (38 items) is mapped onto the MC3 list (43 items) to make one list of 45.</p>
+<h2>Past data</h2><p>The MC2 and MC3 dry QC Excel logs (2,631 lots, 25 Sep to 8 Dec 2026) are loaded, using the PASS/HOLD written in the files. The MC2 minor list (38 items) is mapped onto the MC3 list (43 items) to make one list of 45. All machines (MC1 to MC5) and all customers use this same defect list and the same AQL limits.</p>
 <h2>Access levels</h2><p>Viewer: sees analysis and records only. Inspector: records new lots and can fix their own lots within 24 hours. Supervisor: edits any lot, sets PASS/HOLD by hand and deletes lots. Admin: everything, plus giving access and seeing the edit history.</p>
 <h2>Still a guess</h2><p>Wet QC uses the same defect list as dry QC. Packing QC uses the glove critical and major items plus guessed print, trim and packing items. Limits are the same for all stages. English defect names are working translations.</p>`}
 

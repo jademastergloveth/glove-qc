@@ -142,6 +142,14 @@ button.pri{background:var(--br);border-color:var(--br);color:#fff}button.pri:hov
 .pi[aria-current]{background:var(--br);color:#fff}
 th{border-bottom-color:var(--br)}.panel,.pList{border-top-color:var(--br)}.figs{border-color:var(--br)}.sticky{border-top-color:var(--br)}
 .bar i.k{background:var(--br)}
+.lotD{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;padding:8px 0 14px}@media(max-width:700px){.lotD{grid-template-columns:1fr}}
+.dd{width:100%}.dd td,.dd th{padding:3px 8px}.dd .cls td{background:var(--soft);font-weight:700}
+tr.dRow>td{background:var(--soft)}
+.mx{border-collapse:collapse}.mx td,.mx th{padding:3px 6px;border-bottom:1px solid var(--rule)}.mx td.c{text-align:center;font-variant-numeric:tabular-nums;border-left:1px solid var(--rule);white-space:nowrap}
+.mx th.vt{vertical-align:bottom;padding:4px 2px;border-left:1px solid var(--rule)}.mx th.vt span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;display:inline-block;max-height:13em;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:13px}
+.mx th.cr span,.mx td.c.cr{color:var(--red)}.mx td.c.cr,.mx td.c.ma{font-weight:700}.mx td.c.mi{color:var(--ink)}
+.mx tr.tot td{border-top:2px solid var(--br)}
+#pStg{width:100%}#pStg button{flex:1;padding:0 6px;white-space:nowrap;font-size:15px}
 </style>
 </head>
 <body>
@@ -242,6 +250,7 @@ th{border-bottom-color:var(--br)}.panel,.pList{border-top-color:var(--br)}.figs{
 <section class="view band" id="v-po"><div class="wrap poL">
   <aside class="poSide">
     <label><span data-t="pFind">ค้นหา PO / ลูกค้า / สี</span><input id="pSel"></label>
+    <div class="seg" id="pStg" role="group" style="margin:8px 0"></div>
     <div class="seg" id="pSort" role="group" style="margin:8px 0"></div>
     <div id="pList" class="pList"></div>
   </aside>
@@ -384,22 +393,40 @@ $('#poTbl').addEventListener('click',e=>{const th=e.target.closest('th[data-s]')
 ['fSt','fFrom','fTo','fMc','fSd','fCus','fCol'].forEach(id=>$('#'+id).addEventListener('change',renderAnalysis));$('#fPo').addEventListener('input',renderAnalysis);
 
 // ---------- PO detail ----------
-let selPO=LS.get('po',''),pSort='d';
-function poGroups(){const m=new Map();for(const r of ALL){if(!r.po)continue;if(!m.has(r.po))m.set(r.po,[]);m.get(r.po).push(r)}
+let selPO=LS.get('po',''),pSort='d',poSt=LS.get('poSt','dry'),lotView=LS.get('lotView','list'),openLots=new Set();
+const inSt=r=>poSt=='all'||r.st==poSt;
+function poGroups(){const m=new Map();for(const r of ALL){if(!r.po||!inSt(r))continue;if(!m.has(r.po))m.set(r.po,[]);m.get(r.po).push(r)}
   return[...m].map(([k,a])=>{let hold=0,d1='';for(const r of a){if(r._f=='HOLD')hold++;if((r.d||'')>d1)d1=r.d}return{k,a,lots:a.length,hold,rate:hold/a.length,d1,cus:a[0].cus,col:a[0].col}})}
 function renderPOList(){const q=$('#pSel').value.trim().toLowerCase();let gs=poGroups();
   if(q)gs=gs.filter(g=>[g.k,g.cus,g.col].join(' ').toLowerCase().includes(q));
   gs.sort((a,b)=>pSort=='rate'?b.rate-a.rate||b.lots-a.lots:pSort=='lots'?b.lots-a.lots:b.d1.localeCompare(a.d1));
-  if(!selPO||!ALL.some(r=>r.po==selPO)){const g=gs[0]||poGroups().sort((a,b)=>b.d1.localeCompare(a.d1))[0];selPO=g?g.k:''}
+  $('#pStg').innerHTML=[...Object.keys(STG),'all'].map(k=>`<button type="button" data-pst="${k}" aria-pressed="${poSt==k}">${esc(k=='all'?T2('ทั้งหมด','All'):STG[k][L])}</button>`).join('');
+  if(!selPO||!ALL.some(r=>r.po==selPO&&inSt(r))){const g=gs[0]||poGroups().sort((a,b)=>b.d1.localeCompare(a.d1))[0];selPO=g?g.k:''}
   $('#pSort').innerHTML=[['d',T2('ล่าสุด','Latest')],['rate',T2('HOLD สูง','Most HOLD')],['lots',T2('lot มาก','Most lots')]].map(([k,l])=>`<button type="button" data-ps="${k}" aria-pressed="${pSort==k}">${esc(l)}</button>`).join('');
   $('#pList').innerHTML=gs.length?gs.map(g=>`<button type="button" class="pi" data-po="${esc(g.k)}" ${g.k==selPO?'aria-current="true"':''}><b>${esc(g.k)}</b><span class="r"><b style="color:${g.k!=selPO&&g.rate>=.35?'var(--red)':'inherit'}">${pct(g.rate)}</b></span><span class="sm mut">${chip(g.col)}${esc(g.cus||'')} · ${esc((g.d1||'').slice(5))}</span><span class="sm mut r">${g.lots} lot</span></button>`).join(''):`<p class="mut sm">${T2('ไม่พบ PO','No PO found')}</p>`}
+$('#pStg').addEventListener('click',e=>{const b=e.target.closest('[data-pst]');if(b){poSt=b.dataset.pst;LS.set('poSt',poSt);openLots.clear();renderPO()}});
 $('#pSort').addEventListener('click',e=>{const b=e.target.closest('[data-ps]');if(b){pSort=b.dataset.ps;renderPOList()}});
 $('#pList').addEventListener('click',e=>{const b=e.target.closest('[data-po]');if(b){selPO=b.dataset.po;LS.set('po',selPO);renderPO();if(innerWidth<860)$('#poBody').scrollIntoView()}});
 $('#pSel').addEventListener('input',()=>{renderPOList()});
 $('#pSel').addEventListener('change',()=>{const v=$('#pSel').value.trim();if(ALL.some(r=>r.po==v)){selPO=v;LS.set('po',v);renderPO()}});
 function delta(a,b,fmt,lowGood=true){const d=a-b;if(Math.abs(d)<1e-9)return'';const bad=lowGood?d>0:d<0;return`<div class="sm ${bad?'up':'dn2'}">${d>0?'▲':'▼'} ${fmt(Math.abs(d))} ${T2('เทียบโรงงาน','vs factory')}</div>`}
 function lotTot(r,h){return clsTot((r.s||{})[h])}
-function renderPO(){renderPOList();const po=selPO,rs=ALL.filter(r=>r.po==po),el=$('#poBody');
+
+// every lot of a PO: list with expandable defect detail, or one defect table
+const fLim=(x,lim)=>x>=lim?`<b class="up">${x}</b>`:x;
+const cTot=x=>`${fLim(x.cr,1)}/${fLim(x.ma,4)}/${fLim(x.mi,11)}`;
+function lotDetail(r){const hs=STG[r.st]?STG[r.st].sides:Object.keys(r.s||{});const codes=CAT.map(x=>x[0]).filter(c=>hs.some(h=>+((r.s||{})[h]||{})[c]>0));
+  const info=[[T2('วันที่ออก lot','Lot date'),r.ld],[T2('สี','Colour'),r.col],['SPEC',r.spec],['CUFF',r.cuff],[T2('สุ่ม/ข้าง','Sample/side'),r.n],[T2('ความหนา','Thickness'),r.th],[T2('น้ำหนัก','Weight'),r.wt],[T2('ความยาว','Length'),r.ln],[T2('ผู้ตรวจ','Inspector'),r.by],[T2('หมายเหตุ','Note'),r.note],[T2('ผลที่แก้ไขโดยหัวหน้า','Supervisor override'),r.ov]].filter(x=>x[1]!=null&&x[1]!=='');
+  const grp=k=>codes.filter(c=>D[c]&&D[c].k==k);
+  const tbl=codes.length?`<table class="dd"><thead><tr><th>${T2('ตำหนิ','Defect')}</th>${hs.map(h=>`<th class="r">${esc(SIDE[h][L])}</th>`).join('')}<th class="r">${T2('รวม','Total')}</th></tr></thead><tbody>${['cr','ma','mi'].map(k=>{const cs=grp(k);if(!cs.length)return'';return`<tr class="cls"><td colspan="${hs.length+2}">${esc(CLS[k][L])}</td></tr>`+cs.map(c=>{const v=hs.map(h=>+((r.s||{})[h]||{})[c]||0);return`<tr><td>${esc(c)} ${esc(dn(c))}</td>${v.map(n=>`<td class="r">${n||''}</td>`).join('')}<td class="r"><b>${v.reduce((p,q)=>p+q,0)}</b></td></tr>`}).join('')}).join('')}</tbody></table>`:`<p class="sm mut">${T2('ไม่พบตำหนิ','No defects found')}</p>`;
+  return`<div class="lotD">${tbl}<div class="sm">${info.map(([k,v])=>`<div><span class="mut">${esc(k)}:</span> ${esc(v)}</div>`).join('')}</div></div>`}
+function lotList(a){return`<table><thead><tr><th></th><th>${T2('วันที่','Date')}</th><th>${T2('ขั้นตอน','Stage')}</th><th>MC</th><th>SIZE</th><th>LOT</th><th class="r">L Cr/Ma/Mi</th><th class="r">R Cr/Ma/Mi</th><th class="hide-s">${T2('ตำหนิหลัก','Main defect')}</th><th>${T2('ผล','Result')}</th></tr></thead><tbody>${a.map(r=>{const l=lotTot(r,'L'),rr=lotTot(r,'R'),p=lotTot(r,'P'),t1=stats([r]).top[0],op=openLots.has(r.id);
+  return`<tr class="click" data-lot="${esc(r.id)}"><td aria-hidden="true">${op?'▾':'▸'}</td><td style="white-space:nowrap">${esc(r.d)}</td><td>${esc(sn(r.st))}</td><td style="white-space:nowrap">${esc(r.mc)} ${esc(r.sd||'')}</td><td>${esc(r.sz)}</td><td>${esc(r.lot||'-')}</td><td class="r">${r.s&&r.s.P?cTot(p):cTot(l)}</td><td class="r">${r.s&&r.s.R?cTot(rr):'-'}</td><td class="hide-s">${esc(t1?dn(t1[0])+' ('+t1[1]+')':'-')}</td><td><span class="pill ${r._f}">${r._f}</span></td></tr>${op?`<tr class="dRow"><td></td><td colspan="9">${lotDetail(r)}</td></tr>`:''}`}).join('')}</tbody></table>`}
+function lotMatrix(a){const used=CAT.map(x=>x[0]).filter(c=>a.some(r=>Object.values(r.s||{}).some(s=>+s[c]>0)));
+  const cell=(r,c)=>{const hs=Object.keys(r.s||{});const v=hs.map(h=>+((r.s[h]||{})[c])||0);if(!v.some(n=>n))return'';return v.join('/')};
+  return`<table class="mx"><thead><tr><th>${T2('วันที่','Date')}</th><th>SIZE</th><th>LOT</th><th>${T2('ผล','Result')}</th>${used.map(c=>`<th class="vt ${D[c]?D[c].k:''}" title="${esc(c+' '+dn(c))}"><span>${esc(c)} ${esc(dn(c))}</span></th>`).join('')}</tr></thead><tbody>${a.map(r=>`<tr><td style="white-space:nowrap">${esc(r.d)}${poSt=='all'?' '+esc(sn(r.st)):''}</td><td>${esc(r.sz)}</td><td>${esc(r.lot||'-')}</td><td><span class="pill ${r._f}">${r._f}</span></td>${used.map(c=>{const x=cell(r,c);return`<td class="c ${x?D[c].k:''}">${x}</td>`}).join('')}</tr>`).join('')}
+  <tr class="tot"><td colspan="4"><b>${T2('รวม','Total')}</b></td>${used.map(c=>`<td class="c"><b>${a.reduce((t,r)=>t+Object.values(r.s||{}).reduce((u,s)=>u+(+s[c]||0),0),0)}</b></td>`).join('')}</tr></tbody></table>`}
+function renderPO(){renderPOList();const po=selPO,rsAll=ALL.filter(r=>r.po==po),rs=rsAll.filter(inSt),el=$('#poBody');
   if(!po||!rs.length){el.innerHTML=`<p class="empty">${T2('ยังไม่มีข้อมูล PO','No PO data yet')}</p>`;return}
   const o=stats(rs),a=[...rs].sort((x,y)=>(x.d||'').localeCompare(y.d||'')||String(x.sz).localeCompare(String(y.sz))||String(x.lot).localeCompare(String(y.lot),undefined,{numeric:true}));
   const sts=[...new Set(rs.map(r=>r.st))],fac=stats(ALL.filter(r=>sts.includes(r.st))),f0=a[0];
@@ -410,7 +437,7 @@ function renderPO(){renderPOList();const po=selPO,rs=ALL.filter(r=>r.po==po),el=
   const sizes=[...new Set([...Object.keys(plan),...rs.map(r=>r.sz)])];
   const bySz=sizes.map(sz=>{const x=rs.filter(r=>r.sz==sz),dry=x.filter(r=>r.st=='dry');return{sz,plan:plan[sz]||0,lots:x.length,dry:dry.length,hold:x.filter(r=>r._f=='HOLD').length,top:stats(x).top[0]}}).sort((p,q)=>q.lots-p.lots||q.plan-p.plan);
   const planTot=Object.values(plan).reduce((s,v)=>s+v,0);
-  el.innerHTML=`<h1>PO ${esc(po)}: HOLD ${pct(o.rate)}</h1>
+  el.innerHTML=`<h1>PO ${esc(po)}: HOLD ${pct(o.rate)}</h1><p class="sm"><b>${esc(poSt=='all'?T2('ทุกขั้นตอน','All stages'):STG[poSt][L])}</b></p>
   <p class="mut">${esc(f0.cus||'')} · ${chip(f0.col)}${esc(f0.col||'')} · ${esc(f0.spec||'')} ${esc(f0.cuff||'')} · ${esc(mcs)} · ${esc(f0.d)} → ${esc(a[a.length-1].d)}</p>
   <p>${o.hold?T2(`${o.hold} จาก ${o.lots} lot ถูก HOLD ตำหนิหลักคือ ${dn(top[0])} (${Math.round(top[1]/o.def*100)}% ของตำหนิใน PO นี้).`,`${o.hold} of ${o.lots} lots were put on HOLD. The main defect is ${dn(top[0])} (${Math.round(top[1]/o.def*100)}% of this PO's defects).`):T2('ไม่มี lot ที่ HOLD','No lots on HOLD.')}</p>
   <div class="figs">
@@ -419,7 +446,7 @@ function renderPO(){renderPOList();const po=selPO,rs=ALL.filter(r=>r.po==po),el=
    <div><div class="sm mut">${T2('ตำหนิ/100 ชิ้น','Defects per 100')}</div><div class="big">${o.dpg.toFixed(1)}</div>${delta(o.dpg,fac.dpg,x=>x.toFixed(1))}</div>
    <div><div class="sm mut">Cr / Ma / Mi</div><div class="big s">${o.cls.cr} / ${o.cls.ma} / ${o.cls.mi}</div></div></div>
   <h2>${T2('ผลแต่ละขั้นตอน','Result at each stage')}</h2>
-  <div class="stg">${Object.keys(STG).map(k=>{const x=rs.filter(r=>r.st==k);if(!x.length)return`<div><b>${esc(STG[k][L])}</b><div class="sm mut">${T2('ยังไม่มีบันทึก','No records yet')}</div></div>`;const s2=stats(x);return`<div><b>${esc(STG[k][L])}</b><div class="big" style="color:${s2.rate>=.35?'var(--red)':'inherit'}">${pct(s2.rate)}</div><div class="sm mut">HOLD ${s2.hold}/${s2.lots} lot · ${esc(s2.top[0]?dn(s2.top[0][0]):'-')}</div></div>`}).join('')}</div>
+  <div class="stg">${Object.keys(STG).map(k=>{const x=rsAll.filter(r=>r.st==k);if(!x.length)return`<div><b>${esc(STG[k][L])}</b><div class="sm mut">${T2('ยังไม่มีบันทึก','No records yet')}</div></div>`;const s2=stats(x);return`<div><b>${esc(STG[k][L])}</b><div class="big" style="color:${s2.rate>=.35?'var(--red)':'inherit'}">${pct(s2.rate)}</div><div class="sm mut">HOLD ${s2.hold}/${s2.lots} lot · ${esc(s2.top[0]?dn(s2.top[0][0]):'-')}</div></div>`}).join('')}</div>
   <div class="grid2 eq">
    <div class="panel"><h2>${T2('อัตรา HOLD รายวัน','Hold rate by day')}</h2><div class="fig" id="poFig"><svg id="poSvg" role="img" aria-label="Hold rate by day"></svg></div><p class="sm mut">${T2('ตามวันที่ตรวจ/วันที่ออก lot ตัวเลขด้านล่าง = จำนวน lot, แท่งจาง = น้อยกว่า 3 lot','By lot date; number under each bar = lots; faded = fewer than 3 lots')}</p></div>
    <div class="panel"><h2>${T2('Pareto ข้อบกพร่องของ PO นี้','Defect Pareto for this PO')}</h2><div class="rows w">${paretoHTML(o,12)}</div></div>
@@ -428,11 +455,15 @@ function renderPO(){renderPOList();const po=selPO,rs=ALL.filter(r=>r.po==po),el=
    ${planTot?'':`<p class="sm mut">${T2('ไม่พบ PO นี้ในแผนผลิต (ไฟล์แผนที่มีเป็นของเดือนตุลาคมเท่านั้น)','This PO is not in the production plan (the plan file covers October only).')}</p>`}
    <div class="scroll"><table><thead><tr><th>SIZE</th>${planTot?`<th class="r">${T2('lot ตามแผน','Planned lots')}</th>`:''}<th class="r">${T2('lot ที่ตรวจ','Lots inspected')}</th><th class="r">HOLD</th><th class="r">%</th><th>${T2('ตำหนิอันดับ 1','Top defect')}</th></tr></thead><tbody>${bySz.map(b=>`<tr><td><b>${esc(b.sz)}</b></td>${planTot?`<td class="r">${b.plan||'-'}</td>`:''}<td class="r">${b.lots}${planTot&&b.plan&&b.dry<b.plan?` <span class="sm mut">(${T2('ขาด','short')} ${b.plan-b.dry})</span>`:''}</td><td class="r">${b.hold}</td><td class="r"><b style="color:${b.lots&&b.hold/b.lots>=.35?'var(--red)':'inherit'}">${b.lots?pct(b.hold/b.lots):'-'}</b></td><td>${esc(b.top?dn(b.top[0]):'-')}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="grid4" style="margin-top:24px">${bkPanel(T2('เครื่อง · ฝั่ง','Machine · side'),group(rs,r=>'MC'+r.mc+' '+(r.sd||'')))}${bkPanel(T2('มือที่เกินเกณฑ์','Hand that failed the limit'),['L','R','P'].map(hd=>{let lots=0,hold=0;for(const r of rs){const s=r.s&&r.s[hd];if(!s)continue;lots++;const x=clsTot(s);if(x.cr>=1||x.ma>=4||x.mi>=11)hold++}return{k:SIDE[hd][L],o:{lots,hold,rate:lots?hold/lots:0,top:[]}}}).filter(g=>g.o.lots))}</div>
-  <div class="panel" style="margin-top:24px"><h2>${T2('ทุก lot ของ PO นี้','Every lot in this PO')}</h2>
+  <div class="panel" style="margin-top:24px"><h2>${T2('ทุก lot ของ PO นี้','Every lot in this PO')} (${a.length})</h2>
    <div class="strip" style="margin-bottom:12px">${a.map(r=>`<span class="${r._f=='HOLD'?'h':''}" title="${esc(r.d+' '+sn(r.st)+' MC'+r.mc+' '+(r.sd||'')+' '+r.sz+' lot '+(r.lot||'-')+' '+r._f)}"></span>`).join('')}</div>
-   <div class="scroll"><table><thead><tr><th>${T2('วันที่','Date')}</th><th>${T2('ขั้นตอน','Stage')}</th><th>MC</th><th>SIZE</th><th>LOT</th><th class="r">L Cr/Ma/Mi</th><th class="r">R Cr/Ma/Mi</th><th class="hide-s">${T2('ตำหนิหลัก','Main defect')}</th><th>${T2('ผล','Result')}</th></tr></thead><tbody>${a.map(r=>{const l=lotTot(r,'L'),rr=lotTot(r,'R'),p=lotTot(r,'P'),t1=stats([r]).top[0];const f=(x,lim)=>x>=lim?`<b class="up">${x}</b>`:x;const c=x=>`${f(x.cr,1)}/${f(x.ma,4)}/${f(x.mi,11)}`;return`<tr><td style="white-space:nowrap">${esc(r.d)}</td><td>${esc(sn(r.st))}</td><td style="white-space:nowrap">${esc(r.mc)} ${esc(r.sd||'')}</td><td>${esc(r.sz)}</td><td>${esc(r.lot)}</td><td class="r">${r.s&&r.s.P?c(p):c(l)}</td><td class="r">${r.s&&r.s.R?c(rr):'-'}</td><td class="hide-s">${esc(t1?dn(t1[0])+' ('+t1[1]+')':'-')}</td><td><span class="pill ${r._f}">${r._f}</span></td></tr>`}).join('')}</tbody></table></div>
+   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><div class="seg" id="lotV" role="group">${[['list',T2('รายการ lot','Lot list')],['matrix',T2('ตารางตำหนิทุก lot','Defect table, all lots')]].map(([k,l])=>`<button type="button" data-lv="${k}" aria-pressed="${lotView==k}">${esc(l)}</button>`).join('')}</div>${lotView=='list'?`<button type="button" id="lotAll">${openLots.size?T2('ซ่อนรายละเอียดทั้งหมด','Hide all details'):T2('เปิดรายละเอียดทุก lot','Show details for every lot')}</button><span class="sm mut">${T2('กดที่ lot เพื่อดูตำหนิทุกรายการ','Tap a lot to see every defect')}</span>`:`<span class="sm mut">${T2('ตัวเลข = ซ้าย/ขวา แสดงเฉพาะตำหนิที่พบใน PO นี้','Numbers = left/right. Only defects found in this PO are shown.')}</span>`}</div>
+   <div class="scroll" id="lotBox">${lotView=='matrix'?lotMatrix(a):lotList(a)}</div>
    <p><button id="poCsv">${T2('ส่งออก CSV ของ PO นี้','Export this PO as CSV')}</button> <span class="sm mut" id="poCsvMsg"></span></p></div>`;
   bars('poSvg',series(rs,d=>d),3);barRO.observe($('#poFig'));
+  $('#lotV').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(b){lotView=b.dataset.lv;LS.set('lotView',lotView);renderPO()}});
+  if($('#lotAll'))$('#lotAll').addEventListener('click',()=>{if(openLots.size)openLots.clear();else a.forEach(r=>openLots.add(r.id));renderPO()});
+  $('#lotBox').addEventListener('click',e=>{const tr=e.target.closest('tr[data-lot]');if(!tr)return;const id=tr.dataset.lot;openLots.has(id)?openLots.delete(id):openLots.add(id);const y=scrollY;renderPO();scrollTo(0,y)});
   $('#poCsv').addEventListener('click',()=>exportCSV(rs,'po-'+po.replace(/[^A-Za-z0-9]+/g,'-'),$('#poCsvMsg')));
 }
 

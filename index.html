@@ -153,6 +153,8 @@ tr.dRow>td{background:var(--soft)}
 .lt{width:100%}.lt td{padding:7px 8px;vertical-align:middle}.lt td.n{font-variant-numeric:tabular-nums;width:4.5em}.lt .z{color:var(--rule)}
 .lt td.md{max-width:16em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lt td.tg{color:var(--mut);width:1.2em;padding-right:0}
 .lt tr.op>td{background:var(--soft);font-weight:600}.lt .pill{font-size:12px;padding:2px 8px}
+.ds{width:100%}.ds td{padding:5px 8px}.ds .cls td{background:var(--soft);font-weight:700;border-top:2px solid var(--br)}.ds .z{color:var(--rule)}.ds tr.tot td{border-top:2px solid var(--br)}
+#poBody .figs{grid-template-columns:repeat(auto-fit,minmax(8em,1fr))}
 </style>
 </head>
 <body>
@@ -423,6 +425,15 @@ function lotDetail(r){const hs=STG[r.st]?STG[r.st].sides:Object.keys(r.s||{});co
   const grp=k=>codes.filter(c=>D[c]&&D[c].k==k);
   const tbl=codes.length?`<table class="dd"><thead><tr><th>${T2('ตำหนิ','Defect')}</th>${hs.map(h=>`<th class="r">${esc(SIDE[h][L])}</th>`).join('')}<th class="r">${T2('รวม','Total')}</th></tr></thead><tbody>${['cr','ma','mi'].map(k=>{const cs=grp(k);if(!cs.length)return'';return`<tr class="cls"><td colspan="${hs.length+2}">${esc(CLS[k][L])}</td></tr>`+cs.map(c=>{const v=hs.map(h=>+((r.s||{})[h]||{})[c]||0);return`<tr><td>${esc(c)} ${esc(dn(c))}</td>${v.map(n=>`<td class="r">${n||''}</td>`).join('')}<td class="r"><b>${v.reduce((p,q)=>p+q,0)}</b></td></tr>`}).join('')}).join('')}</tbody></table>`:`<p class="sm mut">${T2('ไม่พบตำหนิ','No defects found')}</p>`;
   return`<div class="lotD">${tbl}<div class="sm">${info.map(([k,v])=>`<div><span class="mut">${esc(k)}:</span> ${esc(v)}</div>`).join('')}</div></div>`}
+function poDefSummary(rs){const hs=['L','R','P'];const by={};let lotsN=rs.length;
+  for(const r of rs){const seen=new Set();for(const[h,sd]of Object.entries(r.s||{}))for(const[c,n]of Object.entries(sd||{})){const v=+n||0;if(!v)continue;const o=by[c]||(by[c]={L:0,R:0,P:0,t:0,lots:0});o[h in o?h:'P']+=v;o.t+=v;if(!seen.has(c)){seen.add(c);o.lots++}}}
+  const showP=Object.values(by).some(o=>o.P),cols=hs.filter(h=>h!='P'||showP);const all=Object.values(by).reduce((u,o)=>u+o.t,0);
+  if(!all)return`<div class="panel" style="margin-top:20px"><h2>${T2('สรุปตำหนิของ PO นี้','Defect summary for this PO')}</h2><p class="mut">${T2('ไม่พบตำหนิ','No defects found')}</p></div>`;
+  const body=['cr','ma','mi'].map(k=>{const cs=CAT.map(x=>x[0]).filter(c=>by[c]&&D[c].k==k).sort((x,y)=>by[y].t-by[x].t);const sub=cs.reduce((u,c)=>u+by[c].t,0);
+    const head=`<tr class="cls"><td>${esc(k=='cr'?'Critical':k=='ma'?'Major':'Minor')} <span class="mut" style="font-weight:400">${esc(CLS[k][L].replace(/^\S+\s*/,''))}</span></td>${cols.map(()=>'<td></td>').join('')}<td class="r">${sub.toLocaleString()}</td><td class="r">${(sub/all*100).toFixed(1)}%</td><td></td></tr>`;
+    if(!cs.length)return head+`<tr><td class="mut" colspan="${cols.length+4}">${T2('ไม่พบ','None found')}</td></tr>`;
+    return head+cs.map(c=>{const o=by[c];return`<tr><td>${esc(c)} ${esc(dn(c))}</td>${cols.map(h=>`<td class="r">${o[h]?o[h].toLocaleString():'<span class="z">0</span>'}</td>`).join('')}<td class="r"><b>${o.t.toLocaleString()}</b></td><td class="r">${(o.t/all*100).toFixed(1)}%</td><td class="r">${o.lots} / ${lotsN}</td></tr>`}).join('')}).join('');
+  return`<div class="panel" style="margin-top:20px"><h2>${T2('สรุปตำหนิของ PO นี้','Defect summary for this PO')}</h2><div class="scroll"><table class="ds"><thead><tr><th>${T2('ตำหนิ','Defect')}</th>${cols.map(h=>`<th class="r">${esc(SIDE[h][L])}</th>`).join('')}<th class="r">${T2('รวม','Total')}</th><th class="r">${T2('% ของตำหนิทั้งหมด','% of all defects')}</th><th class="r">${T2('lot ที่พบ','Lots with it')}</th></tr></thead><tbody>${body}<tr class="tot"><td><b>${T2('รวมทั้งหมด','Grand total')}</b></td>${cols.map(h=>`<td class="r"><b>${Object.values(by).reduce((u,o)=>u+o[h],0).toLocaleString()}</b></td>`).join('')}<td class="r"><b>${all.toLocaleString()}</b></td><td class="r">100%</td><td></td></tr></tbody></table></div></div>`}
 function lotCls(r,plain){const hs=Object.keys(r.s||{});const t=hs.map(h=>clsTot(r.s[h]));const lim={cr:1,ma:4,mi:11};
   const td=k=>{const tot=t.reduce((u,x)=>u+x[k],0),over=t.some(x=>x[k]>=lim[k]);return`<td class="r n">${tot?`<span class="${over?'up':''}" style="font-weight:${over?700:400}">${tot}</span>`:'<span class="z">0</span>'}</td>`};
   return td('cr')+td('ma')+td('mi')+`<td class="r n"><b>${t.reduce((u,x)=>u+x.cr+x.ma+x.mi,0)}</b></td>`}
@@ -454,6 +465,7 @@ function renderPO(){renderPOList();const po=selPO,rsAll=ALL.filter(r=>r.po==po),
    <div><div class="sm mut">${T2('ตำหนิ Major','Major defects')}</div><div class="big">${o.cls.ma.toLocaleString()}</div></div>
    <div><div class="sm mut">${T2('ตำหนิ Minor','Minor defects')}</div><div class="big">${o.cls.mi.toLocaleString()}</div></div>
    <div><div class="sm mut">${T2('ตำหนิรวม','Total defects')}</div><div class="big">${(o.cls.cr+o.cls.ma+o.cls.mi).toLocaleString()}</div></div></div>
+  ${poDefSummary(rs)}
   <h2>${T2('ผลแต่ละขั้นตอน','Result at each stage')}</h2>
   <div class="stg">${Object.keys(STG).map(k=>{const x=rsAll.filter(r=>r.st==k);if(!x.length)return`<div><b>${esc(STG[k][L])}</b><div class="sm mut">${T2('ยังไม่มีบันทึก','No records yet')}</div></div>`;const s2=stats(x);return`<div><b>${esc(STG[k][L])}</b><div class="big" style="color:${s2.rate>=.35?'var(--red)':'inherit'}">${pct(s2.rate)}</div><div class="sm mut">HOLD ${s2.hold}/${s2.lots} lot · ${esc(s2.top[0]?dn(s2.top[0][0]):'-')}</div></div>`}).join('')}</div>
   <div class="grid2 eq">
